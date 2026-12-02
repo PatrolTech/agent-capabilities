@@ -328,7 +328,14 @@ describe('create_patroller', () => {
     expect(r.texto).toContain(
       'Tu enlace personal (no lo compartas): https://app.patroltech.online/org-1/ABCDEF12'
     );
-    expect(r.texto).toContain('instala «Patrol Tech Scan» desde Google Play');
+    expect(r.texto).toContain('Instala la app «Rondas Vigilante · PatrolTech»');
+    expect(r.texto).toContain(
+      'Android, desde Google Play: https://play.google.com/store/apps/details?id=online.patroltech.app'
+    );
+    expect(r.texto).toContain(
+      'iPhone (iOS 15 o posterior), desde la App Store: https://apps.apple.com/app/id6841671142'
+    );
+    expect(r.texto).not.toContain('no hay app');
     expect(r.imagen?.caption).toBe('Luis\nhttps://app.patroltech.online/org-1/ABCDEF12');
   });
 

@@ -83,7 +83,10 @@ export function createPatroller({ gateway, urls }: ActionEnv): ActionDefinition 
 
       const link = `${urls.app}/${ctx.org.orgId}/${v.identifier}`;
       // El bot no puede mandárselo al vigilante: le deja al admin el mensaje listo para reenviar.
-      const mensaje = guardAppMessage(v.name, link, ctx.language);
+      const mensaje = guardAppMessage(v.name, link, ctx.language, {
+        tiendas: urls,
+        pais: ctx.country,
+      });
       const texto = segunIdioma(ctx.language, {
         es:
           `✅ Vigilante «${v.name}» creado en ${ctx.org.name}.\n\nSu enlace personal de la app: ${link}\n\n` +
