@@ -31,9 +31,28 @@ describe('nextOnboardingStep', () => {
       'es'
     );
     expect(step?.texto).toMatch(
-      /que tu vigilante, con la app «Patrol Tech Scan» instalada, lo escanee/
+      /que tu vigilante, con la app «Rondas Vigilante · PatrolTech» instalada desde Google Play o la App Store, lo escanee/
     );
+    expect(step?.texto).not.toContain('Patrol Tech Scan');
     expect(botones(step)).toEqual(['Ya ha escaneado', 'Otro checkpoint']);
+  });
+
+  it('la app se cita por el nombre de su ficha en la tienda, en su idioma y, en México, el de la ficha mexicana', () => {
+    const sinEscaneo = estado({ checkpointsCreados: 2, vigilantes: 1 });
+    const texto = (idioma: 'es' | 'en' | 'fr', pais?: string | null) =>
+      nextOnboardingStep(sinEscaneo, null, idioma, pais)?.texto;
+
+    expect(texto('es', 'MX')).toContain('la app «Rondines Guardia · PatrolTech» desde Google Play');
+    expect(texto('es', 'ES')).toContain('la app «Rondas Vigilante · PatrolTech» desde Google Play');
+    expect(texto('en', 'MX')).toContain(
+      'install the «Guard Patrol Scan · PatrolTech» app on their phone from Google Play or the App Store'
+    );
+    expect(texto('fr')).toContain(
+      "l'application «Ronde Agent · PatrolTech» depuis Google Play ou l'App Store"
+    );
+    expect(nextOnboardingStep(sinEscaneo, 'create_checkpoint', 'es', 'MX')?.texto).toContain(
+      'con la app «Rondines Guardia · PatrolTech» instalada'
+    );
   });
 
   it('tras un checkpoint, con escaneos y sin rutas: ya se ofrece crear la ruta', () => {
@@ -145,7 +164,7 @@ describe('nextOnboardingStep', () => {
     it('con vigilantes pero sin ningún escaneo: el escaneo de prueba', () => {
       const step = nextOnboardingStep(estado({ checkpointsCreados: 3, vigilantes: 1 }), null, 'es');
       expect(step?.texto).toMatch(
-        /instale la app «Patrol Tech Scan» en su móvil y escanee uno de los QR/
+        /instale en su móvil la app «Rondas Vigilante · PatrolTech» desde Google Play o la App Store y escanee uno de los QR/
       );
       expect(botones(step)).toEqual(['Probar un escaneo', 'Ya ha escaneado']);
     });
