@@ -33,7 +33,7 @@ const rankingDesc =
 const escaneosPorVigilanteDesc =
   'Recuento de escaneos por vigilante en un periodo (por defecto los últimos 7 días): total, válidos, sospechosos, no válidos (rechazados) y pendientes de revisión, ordenado de más a menos escaneos (`puesto`). Incluye a los vigilantes sin ningún escaneo. Úsala para «¿cuántos escaneos ha hecho cada vigilante?», «ranking por escaneos», «¿quién tiene más sospechosos?». Válido y sospechoso son independientes: un escaneo puede ser las dos cosas. Para rondas completadas y tasa de finalización usa consultar_ranking_vigilantes.';
 const enlacesAppDesc =
-  'Devuelve el enlace de la app de cada vigilante (abre la app con ese vigilante ya elegido) y el enlace general de la organización (pide elegir el vigilante al entrar). Con `vigilante`, solo el suyo y `mensajeParaReenviar`: un mensaje ya escrito con su nombre y SU enlace para que el cliente se lo reenvíe por WhatsApp o email (qué es, su enlace y cómo instalar o abrir la app); dalo tal cual. Úsala cuando pida los enlaces o el acceso a la app de sus vigilantes, o cómo hacerle llegar la app a un vigilante (no se le puede enviar desde aquí al vigilante: compártelo tú, es decir, el cliente, con el vigilante). Cada enlace permite entrar como ESE vigilante sin contraseña: al darlos, avisa de que reenvíe cada uno SOLO a su vigilante, nunca a un grupo.' +
+  'Devuelve el enlace de la app de cada vigilante (abre la app con ese vigilante ya elegido) y el enlace general de la organización (pide elegir el vigilante al entrar). Con `vigilante`, solo el suyo y `mensajeParaReenviar`: un mensaje ya escrito con su nombre y SU enlace para que el cliente se lo reenvíe por WhatsApp o email (qué es, su enlace y cómo instalar la app desde Google Play o la App Store, o abrirla en el navegador); dalo tal cual. Úsala cuando pida los enlaces o el acceso a la app de sus vigilantes, o cómo hacerle llegar la app a un vigilante (no se le puede enviar desde aquí al vigilante: compártelo tú, es decir, el cliente, con el vigilante). Cada enlace permite entrar como ESE vigilante sin contraseña: al darlos, avisa de que reenvíe cada uno SOLO a su vigilante, nunca a un grupo.' +
   TRUNCADO_HINT;
 
 /** Traduce el resultado del gateway a `ToolResult`: ambigua y no-encontrado son fallos, no datos. */
@@ -134,7 +134,7 @@ async function escaneosPorVigilante(
 }
 
 /** Vigilantes: actividad, estadísticas, rankings y enlaces de la app. */
-export function patrollerReads({ gateway, urls }: ReadEnv): ReadCapability[] {
+export function patrollerReads({ gateway, urls, guardAppStoreNames }: ReadEnv): ReadCapability[] {
   return [
     defineRead({
       name: 'consultar_actividad_vigilantes',
@@ -198,7 +198,7 @@ export function patrollerReads({ gateway, urls }: ReadEnv): ReadCapability[] {
             "Idioma del mensaje para reenviar: 'es', 'en' o 'fr' (en otro idioma, 'en'); OMÍTELO si es español."
           ),
       },
-      call: async ({ org, token }, { vigilante, idioma }) => {
+      call: async ({ org, token, country }, { vigilante, idioma }) => {
         const vigilantes = await gateway.listPatrollers(org.orgId, token);
         const base = `${urls.app}/${org.orgId}`;
         const enlaceDe = (p: { identifier: string }) => `${base}/${p.identifier}`;
@@ -212,7 +212,11 @@ export function patrollerReads({ gateway, urls }: ReadEnv): ReadCapability[] {
             {
               enlaceGeneral: base,
               enlaces: [{ vigilante: r.item.name, enlace: enlaceDe(r.item) }],
-              mensajeParaReenviar: guardAppMessage(r.item.name, enlaceDe(r.item), idioma ?? 'es'),
+              mensajeParaReenviar: guardAppMessage(r.item.name, enlaceDe(r.item), idioma ?? 'es', {
+                tiendas: urls,
+                pais: country,
+                nombresFicha: guardAppStoreNames,
+              }),
             },
             { avisos }
           );

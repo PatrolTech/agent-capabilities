@@ -212,7 +212,7 @@ export const READ_ENTRIES: readonly CapabilityMeta[] = [
       en: 'Use when you want the link each guard uses to open the app.',
     },
     returns: {
-      en: 'Returns the personal app link of each guard (it signs in as that guard without a password: share each one only with its guard) and the general link of the organization (it asks which guard signs in; give it for a guard not created yet). With `guard`, only theirs plus `messageToForward`: a ready message with their name, their link and how to install the app, to give as is.',
+      en: 'Returns the personal app link of each guard (it signs in as that guard without a password: share each one only with its guard) and the general link of the organization (it asks which guard signs in; give it for a guard not created yet). With `guard`, only theirs plus `messageToForward`: a ready message with their name, their link and how to install the app from Google Play or the App Store (or open it in the browser), to give as is.',
     },
     operationIds: ['listPatrollers'],
   }),

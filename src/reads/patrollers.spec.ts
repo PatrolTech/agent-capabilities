@@ -109,16 +109,43 @@ describe('enlaces_app_vigilantes', () => {
     expect(es).toContain(
       'Tu enlace personal (no lo compartas): https://app.patroltech.online/org-a/E5F6A7B8'
     );
-    expect(es).toContain('«Patrol Tech Scan» desde Google Play');
-    expect(es).toContain('iPhone: no hay app en la App Store');
+    expect(es).toContain('Instala la app «Rondas Vigilante · PatrolTech»');
+    expect(es).toContain(
+      'Android, desde Google Play: https://play.google.com/store/apps/details?id=online.patroltech.app'
+    );
+    expect(es).toContain(
+      'iPhone (iOS 15 o posterior), desde la App Store: https://apps.apple.com/app/id6841671142'
+    );
+    expect(es).not.toMatch(/no hay app/);
+    expect(es).not.toContain('Patrol Tech Scan');
+    // El enlace personal va antes que los de las tiendas: es el primero del mensaje.
+    expect(/https:\/\/\S+/.exec(es)?.[0]).toBe('https://app.patroltech.online/org-a/E5F6A7B8');
     expect(es).not.toMatch(/[{}]/);
     const en = await mensaje({ vigilante: 'Juan', idioma: 'en' });
     expect(en).toMatch(/^Hi Juan Pérez,/);
     expect(en).toContain(
       "Your personal link (don't share it): https://app.patroltech.online/org-a/A1B2C3D4"
     );
+    expect(en).toContain('Install the «Guard Patrol Scan · PatrolTech» app');
+    expect(en).toContain('iPhone (iOS 15 or later), from the App Store:');
     const fr = await mensaje({ vigilante: 'Juan', idioma: 'fr' });
     expect(fr).toMatch(/^Bonjour Juan Pérez,/);
+    expect(fr).toContain("Installez l'application «Ronde Agent · PatrolTech»");
+    expect(fr).toContain("iPhone (iOS 15 ou ultérieur), depuis l'App Store :");
+  });
+
+  it('en español fuera de España, el nombre de la ficha latinoamericana', async () => {
+    const { run, ctx } = readHarness();
+
+    const out = await run(
+      'enlaces_app_vigilantes',
+      { vigilante: 'ana' },
+      { ...ctx, country: 'MX' }
+    );
+
+    expect(String(out.data?.mensajeParaReenviar)).toContain(
+      'Instala la app «Rondines Guardia · PatrolTech»'
+    );
   });
 
   it('con un `vigilante` que no existe, las opciones (sin mensaje)', async () => {
@@ -139,6 +166,32 @@ describe('enlaces_app_vigilantes', () => {
     const out = await runRead(reads, 'enlaces_app_vigilantes', capabilityContext());
 
     expect(out.data?.enlaceGeneral).toBe('https://app.staging.test/org-a');
+  });
+
+  it('los enlaces de las tiendas y el nombre de la ficha son los que inyecta el consumidor', async () => {
+    const reads = readCapabilities({
+      gateway: new FakePatrolTechGateway(),
+      urls: {
+        playStore: 'https://play.example.test/app',
+        appStore: 'https://apps.example.test/app',
+      },
+      guardAppStoreNames: {
+        es: { sinPais: 'Otra App' },
+        en: { sinPais: 'Other App' },
+        fr: { sinPais: 'Autre App' },
+      },
+    });
+
+    const out = await runRead(reads, 'enlaces_app_vigilantes', capabilityContext(), {
+      vigilante: 'ana',
+    });
+
+    const mensaje = String(out.data?.mensajeParaReenviar);
+    expect(mensaje).toContain('Instala la app «Otra App»');
+    expect(mensaje).toContain('desde Google Play: https://play.example.test/app');
+    expect(mensaje).toContain('desde la App Store: https://apps.example.test/app');
+    expect(mensaje).not.toContain('online.patroltech.app');
+    expect(mensaje).not.toContain('id6841671142');
   });
 });
 

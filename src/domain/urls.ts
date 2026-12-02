@@ -10,6 +10,10 @@ export interface PatrolTechUrls {
   dashboard: string;
   /** Página Licencia del panel: planes, vuelta desde Stripe y del portal de suscripción. */
   license: string;
+  /** Ficha de la app de vigilantes en Google Play (Android). */
+  playStore: string;
+  /** Ficha de la app de vigilantes en la App Store (iPhone). */
+  appStore: string;
 }
 
 /** Los de producción. */
@@ -17,6 +21,8 @@ export const DEFAULT_URLS: Readonly<PatrolTechUrls> = Object.freeze({
   app: 'https://app.patroltech.online',
   dashboard: 'https://dashboard.patroltech.online',
   license: 'https://dashboard.patroltech.online/license',
+  playStore: 'https://play.google.com/store/apps/details?id=online.patroltech.app',
+  appStore: 'https://apps.apple.com/app/id6841671142',
 });
 
 /**
@@ -30,6 +36,8 @@ export function resolveUrls(urls: Partial<PatrolTechUrls> = {}): PatrolTechUrls 
     app: urls.app ?? DEFAULT_URLS.app,
     dashboard,
     license: urls.license ?? `${dashboard}/license`,
+    playStore: urls.playStore ?? DEFAULT_URLS.playStore,
+    appStore: urls.appStore ?? DEFAULT_URLS.appStore,
   };
 }
 

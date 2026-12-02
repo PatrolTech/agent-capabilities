@@ -30,10 +30,50 @@ describe('nextOnboardingStep', () => {
       'create_checkpoint',
       'es'
     );
-    expect(step?.texto).toMatch(
-      /que tu vigilante, con la app «Patrol Tech Scan» instalada, lo escanee/
+    expect(step?.texto).toContain(
+      'que tu vigilante lo escanee con la app «Rondas Vigilante · PatrolTech» (Android, Google Play: https://play.google.com/store/apps/details?id=online.patroltech.app · iPhone, App Store: https://apps.apple.com/app/id6841671142)'
     );
+    expect(step?.texto).not.toContain('Patrol Tech Scan');
     expect(botones(step)).toEqual(['Ya ha escaneado', 'Otro checkpoint']);
+  });
+
+  it('la app se cita por el nombre de su ficha según idioma y país, con los enlaces de las dos tiendas', () => {
+    const sinEscaneo = estado({ checkpointsCreados: 2, vigilantes: 1 });
+    const texto = (idioma: 'es' | 'en' | 'fr', pais?: string | null) =>
+      nextOnboardingStep(sinEscaneo, null, idioma, { pais })?.texto;
+
+    expect(texto('es', 'MX')).toContain('la app «Rondines Guardia · PatrolTech» (Android');
+    expect(texto('es', 'ES')).toContain('la app «Rondas Vigilante · PatrolTech» (Android');
+    expect(texto('es')).toContain('la app «Rondas Vigilante · PatrolTech» (Android');
+    expect(texto('en', 'MX')).toContain(
+      'install the «Guard Patrol Scan · PatrolTech» app on their phone (Android, Google Play: https://play.google.com/store/apps/details?id=online.patroltech.app · iPhone, App Store: https://apps.apple.com/app/id6841671142)'
+    );
+    expect(texto('fr')).toContain(
+      "l'application «Ronde Agent · PatrolTech» (Android, Google Play : https://play.google.com/store/apps/details?id=online.patroltech.app · iPhone, App Store : https://apps.apple.com/app/id6841671142)"
+    );
+    expect(
+      nextOnboardingStep(sinEscaneo, 'create_checkpoint', 'es', { pais: 'CO' })?.texto
+    ).toContain('lo escanee con la app «Rondines Guardia · PatrolTech»');
+  });
+
+  it('con los enlaces y los nombres de ficha del consumidor, sin nada de PatrolTech en la app', () => {
+    const texto = nextOnboardingStep(estado({ checkpointsCreados: 2, vigilantes: 1 }), null, 'es', {
+      tiendas: {
+        playStore: 'https://play.example.test/otra',
+        appStore: 'https://apps.example.test/otra',
+      },
+      pais: 'MX',
+      nombresFicha: {
+        es: { sinPais: 'Otra App', porPais: { MX: 'Otra App MX' } },
+        en: { sinPais: 'Other App' },
+        fr: { sinPais: 'Autre App' },
+      },
+    })?.texto;
+
+    expect(texto).toContain(
+      'la app «Otra App MX» (Android, Google Play: https://play.example.test/otra · iPhone, App Store: https://apps.example.test/otra)'
+    );
+    expect(texto).not.toMatch(/patroltech|id6841671142/i);
   });
 
   it('tras un checkpoint, con escaneos y sin rutas: ya se ofrece crear la ruta', () => {
@@ -145,7 +185,7 @@ describe('nextOnboardingStep', () => {
     it('con vigilantes pero sin ningún escaneo: el escaneo de prueba', () => {
       const step = nextOnboardingStep(estado({ checkpointsCreados: 3, vigilantes: 1 }), null, 'es');
       expect(step?.texto).toMatch(
-        /instale la app «Patrol Tech Scan» en su móvil y escanee uno de los QR/
+        /instale en su móvil la app «Rondas Vigilante · PatrolTech» \(Android, Google Play: https:\/\/play\.google\.com\/\S+ · iPhone, App Store: https:\/\/apps\.apple\.com\/\S+\) y escanee uno de los QR/
       );
       expect(botones(step)).toEqual(['Probar un escaneo', 'Ya ha escaneado']);
     });

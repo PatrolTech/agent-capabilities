@@ -1,4 +1,5 @@
 import type { BotActionName } from '../names.js';
+import { guardAppListing, type GuardAppOptions } from '../../domain/guard-app-message.js';
 import type { FixedTextLanguage } from '../../domain/language.js';
 import type { PuestaEnMarcha } from '../../domain/puesta-en-marcha.js';
 import { NEXT_STEP_TEXTS, type NextStepButton } from './texts.js';
@@ -29,13 +30,18 @@ export interface NextStep {
  * `after` es la acción recién hecha; sin ella (nudge) solo hay paso si la
  * cuenta está a medio arrancar: sin checkpoints, sin vigilantes o sin ningún
  * escaneo. Null = no hay nada que proponer.
+ * `opciones` dicen cómo citar la app de vigilantes (enlaces de las tiendas, país
+ * del cliente y nombres de la ficha, ver `GuardAppOptions`); sin ellas, la de
+ * PatrolTech y la ficha de su idioma sin país.
  */
 export function nextOnboardingStep(
   s: PuestaEnMarcha,
   after: OnboardingAction | null,
-  idioma: FixedTextLanguage
+  idioma: FixedTextLanguage,
+  opciones: GuardAppOptions = {}
 ): NextStep | null {
   const t = NEXT_STEP_TEXTS[idioma];
+  const app = guardAppListing(idioma, opciones);
   const step = (texto: string, botones: NextStepButton[]): NextStep => ({
     texto,
     opciones: botones.map((b) => ({ id: `paso:${b}`, name: t.botones[b] })),
@@ -56,8 +62,8 @@ export function nextOnboardingStep(
   // Sin un primer escaneo, lo único que se empuja es instalar la app y escanear (ni rutas ni más pasos).
   if (!escaneado) {
     if (after === 'create_checkpoint')
-      return step(t.trasCheckpointSinEscaneo, ['yaEscaneado', 'otroCheckpoint']);
-    return step(t.faltaEscaneo, ['probarEscaneo', 'yaEscaneado']);
+      return step(t.trasCheckpointSinEscaneo(app), ['yaEscaneado', 'otroCheckpoint']);
+    return step(t.faltaEscaneo(app), ['probarEscaneo', 'yaEscaneado']);
   }
   if (after === 'create_route') return step(t.trasRuta, ['probarEscaneo', 'rondas']);
   if (after === 'create_checkpoint') {
