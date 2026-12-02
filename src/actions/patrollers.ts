@@ -31,7 +31,11 @@ export function newPatrollerIdentifier(): string {
   return randomBytes(4).toString('hex').toUpperCase();
 }
 
-export function createPatroller({ gateway, urls }: ActionEnv): ActionDefinition {
+export function createPatroller({
+  gateway,
+  urls,
+  guardAppStoreNames,
+}: ActionEnv): ActionDefinition {
   return defineBotAction({
     nombre: 'create_patroller',
     tool: 'proponer_crear_vigilante',
@@ -86,6 +90,7 @@ export function createPatroller({ gateway, urls }: ActionEnv): ActionDefinition 
       const mensaje = guardAppMessage(v.name, link, ctx.language, {
         tiendas: urls,
         pais: ctx.country,
+        nombresFicha: guardAppStoreNames,
       });
       const texto = segunIdioma(ctx.language, {
         es:

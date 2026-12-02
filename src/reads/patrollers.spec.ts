@@ -134,7 +134,7 @@ describe('enlaces_app_vigilantes', () => {
     expect(fr).toContain("iPhone (iOS 15 ou ultérieur), depuis l'App Store :");
   });
 
-  it('en español para un cliente de México, el nombre de la ficha mexicana', async () => {
+  it('en español fuera de España, el nombre de la ficha latinoamericana', async () => {
     const { run, ctx } = readHarness();
 
     const out = await run(
@@ -168,12 +168,17 @@ describe('enlaces_app_vigilantes', () => {
     expect(out.data?.enlaceGeneral).toBe('https://app.staging.test/org-a');
   });
 
-  it('los enlaces de las tiendas son los `urls.playStore` y `urls.appStore` del consumidor', async () => {
+  it('los enlaces de las tiendas y el nombre de la ficha son los que inyecta el consumidor', async () => {
     const reads = readCapabilities({
       gateway: new FakePatrolTechGateway(),
       urls: {
         playStore: 'https://play.example.test/app',
         appStore: 'https://apps.example.test/app',
+      },
+      guardAppStoreNames: {
+        es: { sinPais: 'Otra App' },
+        en: { sinPais: 'Other App' },
+        fr: { sinPais: 'Autre App' },
       },
     });
 
@@ -182,6 +187,7 @@ describe('enlaces_app_vigilantes', () => {
     });
 
     const mensaje = String(out.data?.mensajeParaReenviar);
+    expect(mensaje).toContain('Instala la app «Otra App»');
     expect(mensaje).toContain('desde Google Play: https://play.example.test/app');
     expect(mensaje).toContain('desde la App Store: https://apps.example.test/app');
     expect(mensaje).not.toContain('online.patroltech.app');

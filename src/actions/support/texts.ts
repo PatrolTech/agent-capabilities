@@ -1,3 +1,4 @@
+import type { GuardAppListing } from '../../domain/guard-app-message.js';
 import type { FixedTextLanguage } from '../../domain/language.js';
 import { resolveUrls, type PatrolTechUrls } from '../../domain/urls.js';
 
@@ -117,10 +118,10 @@ export const NEXT_STEP_TEXTS: Record<
   {
     faltaCheckpoint: string;
     faltaVigilante: string;
-    /** Recibe el nombre de la ficha de la app en la tienda (`guardAppStoreName`). */
-    faltaEscaneo: (app: string) => string;
-    /** Recibe el nombre de la ficha de la app en la tienda (`guardAppStoreName`). */
-    trasCheckpointSinEscaneo: (app: string) => string;
+    /** Recibe la app tal como se cita (`guardAppListing`): nombre de la ficha y enlaces de las tiendas. */
+    faltaEscaneo: (app: GuardAppListing) => string;
+    /** Recibe la app tal como se cita (`guardAppListing`): nombre de la ficha y enlaces de las tiendas. */
+    trasCheckpointSinEscaneo: (app: GuardAppListing) => string;
     trasCheckpointSinRutas: string;
     trasCheckpointConRutas: string;
     trasVigilante: string;
@@ -132,10 +133,10 @@ export const NEXT_STEP_TEXTS: Record<
   es: {
     faltaCheckpoint: 'Siguiente paso: crear tu primer checkpoint; te mando su QR para imprimirlo.',
     faltaVigilante: 'Siguiente paso: dar de alta a tu vigilante para que pueda escanear los QR.',
-    faltaEscaneo: (app) =>
-      `Siguiente paso: que tu vigilante instale en su móvil la app «${app}» desde Google Play o la App Store y escanee uno de los QR. Así comprobamos que todo funciona de principio a fin antes de montar las rondas.`,
-    trasCheckpointSinEscaneo: (app) =>
-      `Siguiente paso: imprime el QR y que tu vigilante, con la app «${app}» instalada desde Google Play o la App Store, lo escanee. Es lo más importante ahora: comprobar que el escaneo llega bien antes de montar las rondas.`,
+    faltaEscaneo: ({ nombre, playStore, appStore }) =>
+      `Siguiente paso: que tu vigilante instale en su móvil la app «${nombre}» (Android, Google Play: ${playStore} · iPhone, App Store: ${appStore}) y escanee uno de los QR. Así comprobamos que todo funciona de principio a fin antes de montar las rondas.`,
+    trasCheckpointSinEscaneo: ({ nombre, playStore, appStore }) =>
+      `Siguiente paso: imprime el QR y que tu vigilante lo escanee con la app «${nombre}» (Android, Google Play: ${playStore} · iPhone, App Store: ${appStore}). Es lo más importante ahora: comprobar que el escaneo llega bien antes de montar las rondas.`,
     trasCheckpointSinRutas:
       'Siguiente paso: imprime el QR y colócalo en su sitio. Como ya funcionan los escaneos, puedes crear una ruta para controlar las rondas con horario.',
     trasCheckpointConRutas:
@@ -161,10 +162,10 @@ export const NEXT_STEP_TEXTS: Record<
   en: {
     faltaCheckpoint: "Next step: create your first checkpoint; I'll send you its QR code to print.",
     faltaVigilante: 'Next step: add your guard so they can scan the QR codes.',
-    faltaEscaneo: (app) =>
-      `Next step: have your guard install the «${app}» app on their phone from Google Play or the App Store and scan one of the QR codes. That way we check everything works end to end before setting up rounds.`,
-    trasCheckpointSinEscaneo: (app) =>
-      `Next step: print the QR code and have your guard scan it with the «${app}» app installed from Google Play or the App Store. That is the key thing now: checking the scan arrives before setting up rounds.`,
+    faltaEscaneo: ({ nombre, playStore, appStore }) =>
+      `Next step: have your guard install the «${nombre}» app on their phone (Android, Google Play: ${playStore} · iPhone, App Store: ${appStore}) and scan one of the QR codes. That way we check everything works end to end before setting up rounds.`,
+    trasCheckpointSinEscaneo: ({ nombre, playStore, appStore }) =>
+      `Next step: print the QR code and have your guard scan it with the «${nombre}» app (Android, Google Play: ${playStore} · iPhone, App Store: ${appStore}). That is the key thing now: checking the scan arrives before setting up rounds.`,
     trasCheckpointSinRutas:
       'Next step: print the QR code and put it in place. Since scans are already working, you can create a route to control rounds on a schedule.',
     trasCheckpointConRutas:
@@ -191,10 +192,10 @@ export const NEXT_STEP_TEXTS: Record<
     faltaCheckpoint:
       'Prochaine étape : créer votre premier checkpoint ; je vous enverrai son QR code à imprimer.',
     faltaVigilante: "Prochaine étape : ajouter votre agent pour qu'il puisse scanner les QR codes.",
-    faltaEscaneo: (app) =>
-      `Prochaine étape : que votre agent installe sur son téléphone l'application «${app}» depuis Google Play ou l'App Store et scanne l'un des QR codes. Ainsi, nous vérifions que tout fonctionne de bout en bout avant de mettre en place les rondes.`,
-    trasCheckpointSinEscaneo: (app) =>
-      `Prochaine étape : imprimez le QR code et demandez à votre agent de le scanner avec l'application «${app}», installée depuis Google Play ou l'App Store. C'est le plus important maintenant : vérifier que le scan arrive bien avant de mettre en place les rondes.`,
+    faltaEscaneo: ({ nombre, playStore, appStore }) =>
+      `Prochaine étape : que votre agent installe sur son téléphone l'application «${nombre}» (Android, Google Play : ${playStore} · iPhone, App Store : ${appStore}) et scanne l'un des QR codes. Ainsi, nous vérifions que tout fonctionne de bout en bout avant de mettre en place les rondes.`,
+    trasCheckpointSinEscaneo: ({ nombre, playStore, appStore }) =>
+      `Prochaine étape : imprimez le QR code et demandez à votre agent de le scanner avec l'application «${nombre}» (Android, Google Play : ${playStore} · iPhone, App Store : ${appStore}). C'est le plus important maintenant : vérifier que le scan arrive bien avant de mettre en place les rondes.`,
     trasCheckpointSinRutas:
       'Prochaine étape : imprimez le QR code et placez-le à son emplacement. Comme les scans fonctionnent déjà, vous pouvez créer un parcours pour contrôler les rondes selon un horaire.',
     trasCheckpointConRutas:

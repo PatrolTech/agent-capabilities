@@ -134,7 +134,7 @@ async function escaneosPorVigilante(
 }
 
 /** Vigilantes: actividad, estadísticas, rankings y enlaces de la app. */
-export function patrollerReads({ gateway, urls }: ReadEnv): ReadCapability[] {
+export function patrollerReads({ gateway, urls, guardAppStoreNames }: ReadEnv): ReadCapability[] {
   return [
     defineRead({
       name: 'consultar_actividad_vigilantes',
@@ -215,6 +215,7 @@ export function patrollerReads({ gateway, urls }: ReadEnv): ReadCapability[] {
               mensajeParaReenviar: guardAppMessage(r.item.name, enlaceDe(r.item), idioma ?? 'es', {
                 tiendas: urls,
                 pais: country,
+                nombresFicha: guardAppStoreNames,
               }),
             },
             { avisos }

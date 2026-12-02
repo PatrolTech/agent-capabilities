@@ -1,28 +1,81 @@
+import { normalizeCountry } from './country.js';
 import { segunIdioma, type FixedTextLanguage } from './language.js';
 import { DEFAULT_URLS, type PatrolTechUrls } from './urls.js';
 
 /** Las fichas de la app de vigilantes en las tiendas (los enlaces que inyecta el consumidor). */
 export type GuardAppStores = Pick<PatrolTechUrls, 'playStore' | 'appStore'>;
 
-export interface GuardAppMessageOptions {
-  /** Enlaces de las tiendas; por defecto, los de producción. */
-  tiendas?: GuardAppStores;
-  /** País ISO-2 del cliente: en México (`MX`) la ficha en español tiene otro nombre. */
-  pais?: string | null;
+/** Nombre de la ficha de la app en las tiendas en un idioma, con su regla por país del cliente. */
+export interface StoreListingName {
+  /** Sin país del cliente (o con uno que no es un código ISO-2 real). */
+  sinPais: string;
+  /** Con país, en los que no están en `porPais`. Si falta, `sinPais`. */
+  otrosPaises?: string;
+  /** Países (ISO-2 en mayúsculas) con su propio nombre. */
+  porPais?: Readonly<Record<string, string>>;
 }
 
+/** Nombres de la ficha de la app de vigilantes por idioma del mensaje. */
+export type GuardAppStoreNames = Readonly<Record<FixedTextLanguage, StoreListingName>>;
+
 /**
- * Nombre de la ficha de la app de vigilantes en Google Play y en la App Store, en el idioma
- * del mensaje (el mismo en las dos tiendas). En el móvil, ya instalada, se llama «Patrol Tech
- * Scan»; para buscarla en la tienda, el de la ficha.
+ * Nombres de la ficha de la app de vigilantes de PatrolTech, comprobados en la App
+ * Store y en Google Play. En español, la ficha de España («Rondas Vigilante») solo
+ * se ve en España; en el resto de países (México, Colombia, Argentina, Estados
+ * Unidos…, y en Play es-419/es-US) es «Rondines Guardia». En inglés la App Store
+ * la llama igual en todos los países (en Play en-GB es «Guard Tour Scan», pero el
+ * mensaje lleva los enlaces). Ya instalada, bajo el icono pone «Patrol Tech Scan».
  */
-export function guardAppStoreName(idioma: FixedTextLanguage, pais?: string | null): string {
-  if (idioma === 'es' && pais?.toUpperCase() === 'MX') return 'Rondines Guardia · PatrolTech';
-  return segunIdioma(idioma, {
-    es: 'Rondas Vigilante · PatrolTech',
-    en: 'Guard Patrol Scan · PatrolTech',
-    fr: 'Ronde Agent · PatrolTech',
-  });
+export const PATROLTECH_GUARD_APP_STORE_NAMES: GuardAppStoreNames = Object.freeze({
+  es: {
+    sinPais: 'Rondas Vigilante · PatrolTech',
+    otrosPaises: 'Rondines Guardia · PatrolTech',
+    porPais: { ES: 'Rondas Vigilante · PatrolTech' },
+  },
+  en: { sinPais: 'Guard Patrol Scan · PatrolTech' },
+  fr: { sinPais: 'Ronde Agent · PatrolTech' },
+});
+
+/**
+ * Nombre de la ficha de la app en la tienda en el idioma del mensaje y el país del
+ * cliente (ISO-2), según `nombres` (por defecto, los de PatrolTech).
+ */
+export function guardAppStoreName(
+  idioma: FixedTextLanguage,
+  pais?: string | null,
+  nombres: GuardAppStoreNames = PATROLTECH_GUARD_APP_STORE_NAMES
+): string {
+  const ficha = nombres[idioma];
+  const codigo = normalizeCountry(pais);
+  if (!codigo) return ficha.sinPais;
+  return ficha.porPais?.[codigo] ?? ficha.otrosPaises ?? ficha.sinPais;
+}
+
+/** Cómo citar la app de vigilantes: enlaces de las tiendas, país del cliente y nombres de la ficha. */
+export interface GuardAppOptions {
+  /** Enlaces de las tiendas; por defecto, los de PatrolTech en producción. */
+  tiendas?: GuardAppStores;
+  /** País ISO-2 del cliente: decide el nombre de la ficha (ver `guardAppStoreName`). */
+  pais?: string | null;
+  /** Nombres de la ficha por idioma y país; por defecto, los de PatrolTech. */
+  nombresFicha?: GuardAppStoreNames;
+}
+
+/** La app tal como se cita en un texto: el nombre de su ficha y el enlace de cada tienda. */
+export interface GuardAppListing extends GuardAppStores {
+  nombre: string;
+}
+
+/** Nombre de la ficha y enlaces de las tiendas, con los valores por defecto de PatrolTech. */
+export function guardAppListing(
+  idioma: FixedTextLanguage,
+  { tiendas = DEFAULT_URLS, pais, nombresFicha }: GuardAppOptions = {}
+): GuardAppListing {
+  return {
+    nombre: guardAppStoreName(idioma, pais, nombresFicha),
+    playStore: tiendas.playStore,
+    appStore: tiendas.appStore,
+  };
 }
 
 /**
@@ -43,10 +96,9 @@ export function guardAppMessage(
   vigilante: string,
   enlace: string,
   idioma: FixedTextLanguage,
-  { tiendas = DEFAULT_URLS, pais }: GuardAppMessageOptions = {}
+  opciones: GuardAppOptions = {}
 ): string {
-  const app = guardAppStoreName(idioma, pais);
-  const { playStore, appStore } = tiendas;
+  const { nombre: app, playStore, appStore } = guardAppListing(idioma, opciones);
   return segunIdioma(idioma, {
     es: [
       `Hola ${vigilante}, te paso tu acceso a PatrolTech, la app con la que escanearás los puntos de control en tus rondas.`,
