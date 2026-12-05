@@ -335,6 +335,29 @@ describe('explicitLanguageRequest', () => {
     }
   });
 
+  it('una preferencia por algo descrito con un idioma no es petición (el idioma cierra la cláusula)', () => {
+    for (const text of [
+      'We prefer Spanish speaking guards for the night shift',
+      'I prefer the Spanish version of the app, how do I change it?',
+      'I would prefer English reports',
+      'prefiero el inglés para la app',
+      'Prefiero el francés que vino ayer',
+      "Je préfère l'anglais pour les rapports",
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+    // El idioma al final, con cortesía detrás o seguido de otra cláusula, sí lo es.
+    const casos: [string, string][] = [
+      ["I'd prefer English if possible", 'en'],
+      ['I would prefer English, thanks', 'en'],
+      ['I prefer English please.', 'en'],
+      ['Prefiero el español, aunque el informe lo quiero así', 'es'],
+      ['prefiero inglés por favor', 'en'],
+      ['je préfère le français svp', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
   it('un nombre de idioma suelto sin tilde que también es nombre propio no es petición', () => {
     for (const text of ['Frances', 'Ingles', 'Castellano']) {
       expect(explicitLanguageRequest(text), text).toBeNull();

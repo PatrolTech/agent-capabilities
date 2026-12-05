@@ -226,6 +226,24 @@ interface PeticionConVerbo {
    * «Please speak English», pero no «The guards speak Spanish».
    */
   sujetoDelCliente?: boolean;
+  /**
+   * El idioma tiene que cerrar su cláusula (solo cortesía detrás): «I'd prefer English, thanks»
+   * sí, pero «We prefer Spanish speaking guards» o «prefiero el inglés para la app» describen otra
+   * cosa con el idioma y no piden nada.
+   */
+  cierraClausula?: boolean;
+}
+
+/** Lo que puede ir tras el idioma de una preferencia sin que deje de ser petición. */
+const COLA_PREFERENCIA: ReadonlySet<string> = new Set([
+  ...REQUEST_FILLER,
+  ...palabras('if possible instead rather gracias es posible plutôt possible'),
+]);
+
+/** El resto de la cláusula tras `fin` es solo cortesía («please», «si es posible», «svp»). */
+function cierraSuClausula(normal: string, fin: number): boolean {
+  const cola = normal.slice(fin).split(/[,;.!?¿¡]/)[0];
+  return tokens(cola).every((w) => COLA_PREFERENCIA.has(w));
 }
 
 const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
@@ -281,6 +299,7 @@ const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
         String.raw`\s+${NOMBRE}${R}`,
       'gu'
     ),
+    cierraClausula: true,
   },
   {
     re: new RegExp(
@@ -292,6 +311,7 @@ const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
         String.raw`\s+${NOMBRE}${R}`,
       'gu'
     ),
+    cierraClausula: true,
   },
   {
     re: new RegExp(
@@ -303,6 +323,7 @@ const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
         String.raw`\s+(?:l')?${NOMBRE}${R}`,
       'gu'
     ),
+    cierraClausula: true,
   },
 ];
 
@@ -370,10 +391,11 @@ export function explicitLanguageRequest(text: string): ReplyLanguage | null {
 
   const pedidos = new Set<ReplyLanguage>();
   const normal = normaliza(clean).replace(/\s+/g, ' ');
-  for (const { re, sujetoDelCliente = false } of PETICION_CON_VERBO) {
+  for (const { re, sujetoDelCliente = false, cierraClausula = false } of PETICION_CON_VERBO) {
     for (const m of normal.matchAll(re)) {
       const antes = palabrasAntes(normal, m.index);
       if (negado(antes) || sobreOtro(antes, sujetoDelCliente)) continue;
+      if (cierraClausula && !cierraSuClausula(normal, m.index + m[0].length)) continue;
       const language = LANGUAGE_NAMES.get(m[1]);
       if (language) pedidos.add(language);
       // «reply in English or in French»: el segundo idioma también es destino → no decide.
