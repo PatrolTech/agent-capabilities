@@ -87,7 +87,7 @@ describe('safeExecute', () => {
   it.each([
     [401, 'Tu sesión con el panel ha caducado'],
     [403, 'Tu usuario no tiene permiso'],
-    [402, 'Límite.'],
+    [402, 'Has alcanzado el límite de checkpoints de tu plan.'],
     [404, 'Eso ya no existe en el panel'],
     [451, 'aceptar las políticas vigentes'],
     [422, 'El panel no ha aceptado los datos'],
