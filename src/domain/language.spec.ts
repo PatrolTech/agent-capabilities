@@ -3,7 +3,6 @@ import {
   baseLanguage,
   detectLanguage,
   explicitLanguageRequest,
-  fixedTextLanguage,
   resolveReplyLanguage,
 } from './language.js';
 
@@ -382,10 +381,33 @@ describe('resolveReplyLanguage', () => {
   });
 });
 
-describe('fixedTextLanguage', () => {
-  it('los textos fijos existen en los tres idiomas de respuesta: el francés ya no cae al inglés', () => {
-    expect(fixedTextLanguage('es')).toBe('es');
-    expect(fixedTextLanguage('en')).toBe('en');
-    expect(fixedTextLanguage('fr')).toBe('fr');
+describe('explicitLanguageRequest con idiomas no soportados (pt, it)', () => {
+  // ReplyLanguage solo admite es/en/fr: pedir portugués o italiano no decide nada, y
+  // tampoco se lee como otra petición (el «in» de «in italiano» no es inglés).
+  it('pedir portugués o italiano devuelve null', () => {
+    for (const text of [
+      'em português',
+      'Em português, por favor',
+      'Pode responder em português?',
+      'Fale comigo em português',
+      'in italiano',
+      'In italiano per favore',
+      'Puoi rispondere in italiano?',
+      'Parla in italiano',
+      'Can you reply in Portuguese?',
+      'Please answer in Italian',
+      'en portugués',
+      'Háblame en italiano',
+      'Répondez en italien',
+      'en portugais svp',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('y no se cuela el otro idioma de la frase', () => {
+    expect(explicitLanguageRequest('Não falo espanhol, em português por favor')).toBeNull();
+    expect(explicitLanguageRequest('Non parlo inglese, in italiano per favore')).toBeNull();
+    expect(explicitLanguageRequest('Reply in Portuguese or English')).toBeNull();
   });
 });
