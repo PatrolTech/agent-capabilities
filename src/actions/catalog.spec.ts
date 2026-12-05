@@ -245,6 +245,29 @@ describe('create_checkpoint', () => {
     expect(r.qr).toEqual({ code: 'PT-RECUPERADO', name: 'Entrada' });
   });
 
+  it('ejecutar: tras un 5xx, uno recién creado con ese nombre pero de código manual no es el QR pedido', async () => {
+    const caido = new PatrolTechApiError(503, '/api/checkpoints', null);
+    pt.writeErrors = [caido];
+    pt.existingCheckpoints = [
+      {
+        id: 'cp-otro',
+        name: 'Entrada',
+        locationId: 'loc-central',
+        metodo: 'manual_code',
+        codigo: 'PT-MANUAL',
+        creadoEn: new Date().toISOString(),
+      },
+    ];
+    await expect(
+      action('create_checkpoint').ejecutar(execCtx(), {
+        nombre: 'Entrada',
+        metodo: 'qr',
+        ubicacion: 'Sede Central',
+        ubicacion_id: 'loc-central',
+      })
+    ).rejects.toBe(caido);
+  });
+
   it('ejecutar: tras un timeout sin checkpoint reciente (o uno viejo con ese nombre), relanza el error original', async () => {
     const timeout = new Error('The operation was aborted due to timeout');
     pt.writeErrors = [timeout];

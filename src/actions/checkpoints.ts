@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { checkpointQrImage } from '../domain/qr-image.js';
 import { segunIdioma } from '../domain/language.js';
-import type { CreatedCheckpoint } from '../gateway/index.js';
+import type { CheckpointMethod, CreatedCheckpoint } from '../gateway/index.js';
 import {
   INTERNO,
   maybeApplied,
@@ -46,10 +46,14 @@ const createCheckpointParams = {
 
 export function createCheckpoint(env: ActionEnv): ActionDefinition {
   const { gateway, urls } = env;
-  /** El alta que respondió con error pero sí se hizo: mismo nombre exacto, en esa ubicación y de hace nada. */
+  /**
+   * El alta que respondió con error pero sí se hizo: mismo nombre exacto, en esa ubicación, de hace
+   * nada y con el método pedido (uno de código manual con ese nombre no es el QR que se pidió).
+   */
   async function findJustCreated(
     locationId: string,
     nombre: string,
+    metodo: CheckpointMethod,
     token: string
   ): Promise<CreatedCheckpoint | undefined> {
     const candidatos = await gateway.findCheckpointsByName(locationId, nombre, token);
@@ -57,6 +61,7 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
     return candidatos.find(
       (c) =>
         c.name.trim() === nombre.trim() &&
+        (c.metodo === null || c.metodo === metodo) &&
         c.creadoEn !== null &&
         now - Date.parse(c.creadoEn) <= CHECKPOINT_RECOVERY_WINDOW_MS
     );
@@ -120,7 +125,9 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
       } catch (err) {
         // Un timeout o un 5xx no dice si se creó: se busca antes de contestar «no se ha hecho nada».
         const recovered = maybeApplied(err)
-          ? await findJustCreated(p.ubicacion_id, p.nombre, ctx.token).catch(() => undefined)
+          ? await findJustCreated(p.ubicacion_id, p.nombre, metodo, ctx.token).catch(
+              () => undefined
+            )
           : undefined;
         if (!recovered) throw err;
         cp = recovered;
