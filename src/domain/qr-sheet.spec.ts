@@ -87,8 +87,19 @@ describe('checkpointQrSheets', () => {
 });
 
 describe('qrSheetText', () => {
-  it('quita diacríticos y cambia por «?» lo que la fuente no tiene', () => {
-    expect(qrSheetText('Almacén Ñandú Château')).toBe('Almacen Nandu Chateau');
+  it('conserva las letras con tilde de es/fr/pt y los signos de apertura', () => {
+    const latin1 = 'áéíóúñüÁÉÍÓÚÑÜàèìòùâêîôûçÀÈÌÒÙÂÊÎÔÛÇ¿¡ºª';
+    expect(qrSheetText(latin1)).toBe(latin1);
+    expect(qrSheetText('ãõÃÕëïÿËÏäöÄÖ «Entrée» 3º · 20°')).toBe('ãõÃÕëïÿËÏäöÄÖ «Entrée» 3º · 20°');
+    expect(qrSheetText('Almacén Ñandú Château')).toBe('Almacén Ñandú Château');
+  });
+
+  it('la tilde descompuesta (NFD) se recompone: «Recepción» sale con su acento', () => {
+    expect(qrSheetText('Recepción'.normalize('NFD'))).toBe('Recepción');
+  });
+
+  it('quita el diacrítico que la fuente no tiene, usa ligaduras y cambia por «?» lo demás', () => {
+    expect(qrSheetText('Łódź Čapek')).toBe('Lódz Capek');
     expect(qrSheetText('Straße Œuvre')).toBe('Strasse OEuvre');
     expect(qrSheetText('東京 1')).toBe('?? 1');
     expect(qrSheetText('  a\n b ')).toBe('a b');
@@ -96,5 +107,19 @@ describe('qrSheetText', () => {
 
   it('un emoji (fuera del plano básico) es un solo «?»', () => {
     expect(qrSheetText('Puerta \u{1F6AA} 1')).toBe('Puerta ? 1');
+  });
+});
+
+describe('hoja con acentos', () => {
+  it('«Recepción» y «Entrée» se dibujan con su acento: distinto que sin él', () => {
+    for (const [con, sin] of [
+      ['Recepción', 'Recepcion'],
+      ['Entrée', 'Entree'],
+      ['¿Ñandú?', '?Nandu?'],
+    ]) {
+      const a = checkpointQrSheet([{ code: 'PT-1', name: con }]);
+      const b = checkpointQrSheet([{ code: 'PT-1', name: sin }]);
+      expect(a.equals(b), con).toBe(false);
+    }
   });
 });
