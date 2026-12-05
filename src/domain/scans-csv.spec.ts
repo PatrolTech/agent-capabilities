@@ -168,4 +168,27 @@ describe('scansCsv', () => {
     expect(codigos).toContain(';HQ;manual_override (reason: new_reason);no;');
     expect(sinMotivo).toContain(';yes: flagged as suspicious with no detailed reason;');
   });
+
+  it('con los códigos del escaneo, el CSV en otro idioma se redacta desde ellos y no desde el texto', () => {
+    const fila = scan({
+      fraudFlagged: true,
+      // Un texto que no se reconoce: sin los códigos saldría «—».
+      validacion: 'texto que no casa con ningún estado',
+      motivosSospecha: ['motivo libre'],
+      codigos: {
+        validationStatus: 'rejected',
+        validationReason: 'uid_mismatch',
+        fraudFlags: { flagged: true, gpsProximity: { status: 'fail', distanceMeters: 120 } },
+      },
+    });
+    const [, linea] = texto(
+      scansCsv([fila], { tz: 'UTC', ubicacionDe: () => '', idioma: 'en' })
+    ).split('\r\n');
+    expect(linea).toContain(
+      "rejected: verification failed (reason: the tag's UID does not match the configured one)"
+    );
+    expect(linea).toContain("yes: the phone's GPS was farther");
+    expect(linea).toContain('(the phone was 120 m from the saved checkpoint)');
+    expect(linea).not.toMatch(/texto que no casa|motivo libre/);
+  });
 });

@@ -159,7 +159,9 @@ export function checkpointReads({ gateway }: ReadEnv): ReadCapability[] {
           dateTo,
           ...filtros,
         });
-        return okLista(scans, 'escaneos', avisos ?? []);
+        // Los códigos del backend son para los ficheros: el modelo explica con los textos.
+        const items = scans.items.map(({ codigos: _codigos, ...s }) => s);
+        return okLista({ ...scans, items }, 'escaneos', avisos ?? []);
       },
     }),
     defineRead({

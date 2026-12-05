@@ -1,6 +1,10 @@
 import { csvBytes, fechaLocal } from './csv.js';
 import { segunIdioma, type FixedTextLanguage } from './language.js';
-import { localizeScanExplanation } from './scan-explanation.js';
+import {
+  explainScan,
+  localizeScanExplanation,
+  type ScanValidationInput,
+} from './scan-explanation.js';
 
 /**
  * Lo que el CSV necesita de un escaneo reciente. Es un subconjunto estructural
@@ -16,6 +20,8 @@ export interface ScanCsvRow {
   validacion: string;
   /** Motivos reales de la sospecha; vacío si no es sospechoso. */
   motivosSospecha: string[];
+  /** Los códigos del backend: si vienen, el texto en otro idioma se redacta desde ellos. */
+  codigos?: ScanValidationInput;
   dispositivo?: { modelo?: string; sistema?: string; bateriaPct?: number };
   distanciaGpsM?: number;
 }
@@ -71,7 +77,7 @@ const SIN_DATO = '—';
 /**
  * La validación y la sospecha en el idioma del fichero. `validacion` y `motivosSospecha` llegan
  * redactados en español por `explainScan`; en inglés y francés se vuelven a redactar desde sus
- * códigos (`localizeScanExplanation`), con su motivo. Lo que no se reconoce sale como «—» en la
+ * códigos (`codigos`, o si faltan, releyendo el texto con `localizeScanExplanation`), con su motivo. Lo que no se reconoce sale como «—» en la
  * validación y se quita de los motivos.
  */
 function validacionYSospecha(
@@ -81,7 +87,9 @@ function validacionYSospecha(
   const oculto = scan.validacion.startsWith('oculto');
   const { validacion, motivosSospecha } = oculto
     ? { validacion: OCULTO[idioma], motivosSospecha: [] }
-    : localizeScanExplanation(scan, idioma);
+    : scan.codigos
+      ? explainScan(scan.codigos, idioma)
+      : localizeScanExplanation(scan, idioma);
   const motivos = scan.fraudFlagged ? motivosSospecha : [];
   const sospecha = !scan.fraudFlagged
     ? segunIdioma(idioma, { es: 'no', en: 'no', fr: 'non' })
