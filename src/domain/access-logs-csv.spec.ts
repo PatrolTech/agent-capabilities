@@ -72,4 +72,25 @@ describe('accessLogsCsv', () => {
     expect(fila).toContain(";'+34600111222;'@SUM(A1);'-1;");
     expect(csv).toContain('"Llegó tarde; dijo ""hola""\nsalió"');
   });
+
+  it('en inglés y francés: cabeceras y tipo de acceso traducidos', () => {
+    const en = accessLogsCsv([registro({ tipo: 'EXIT' })], {
+      tz: 'UTC',
+      ubicacionDe: () => 'HQ',
+      idioma: 'en',
+    })
+      .toString('utf8')
+      .slice(1)
+      .split('\r\n');
+    expect(en[0]).toBe(
+      'Date;Type;Location;Zone;Authorised person;Identifier;Visitor;Document;Company;Destination;Notes'
+    );
+    expect(en[1]).toContain(';Exit;HQ;');
+    const fr = accessLogsCsv([registro()], { tz: 'UTC', ubicacionDe: () => 'Siège', idioma: 'fr' })
+      .toString('utf8')
+      .slice(1)
+      .split('\r\n');
+    expect(fr[0].startsWith('Date et heure;Type;Site;Zone;Personne autorisée;')).toBe(true);
+    expect(fr[1]).toContain(';Entrée;Siège;');
+  });
 });

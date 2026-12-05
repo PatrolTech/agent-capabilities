@@ -23,6 +23,7 @@ export * from './domain/route-checkpoints.js';
 export * from './domain/geo.js';
 export * from './domain/backend-errors.js';
 export * from './domain/qr-image.js';
+export * from './domain/qr-sheet.js';
 export * from './domain/guard-app-message.js';
 export * from './domain/date-range.js';
 export * from './domain/timezone.js';

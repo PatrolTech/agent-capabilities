@@ -98,7 +98,13 @@ Batch helpers (`reservarEnLote`, `liberarEnLote`, `aceptarEnLote`, `huellaDeProp
 | `FileSink`           | Where generated files go (checkpoint QR codes, CSV exports). One per call. | You: a chat sends them, an MCP server returns them as content. |
 | `Logger`             | Traces and failures. `noopLogger` if you want none.                        | You.                                                           |
 
-`FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`.
+`FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`. The CSV exports (file name, caption, headers and fixed values) follow `ctx.language`.
+
+For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code) instead of one image per checkpoint.
+
+## Language
+
+`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it. `importe(value, currency, language)` formats prices for the customer's language without changing amount or currency.
 
 ## Channels
 

@@ -2,11 +2,12 @@ import { z } from 'zod';
 import {
   backendErrorCode,
   PatrolTechApiError,
+  PERIODO_COBRO,
   translateBackendError,
 } from '../domain/backend-errors.js';
 import { FALTA_PAIS, normalizeCountry } from '../domain/country.js';
 import { importe } from '../domain/money.js';
-import type { FixedTextLanguage } from '../domain/language.js';
+import { segunIdioma, type FixedTextLanguage } from '../domain/language.js';
 import type { PatrolTechUrls, TextPolicyOptions } from '../domain/urls.js';
 import { fail, ok, type ToolResult } from '../domain/tool-result.js';
 import type { PatrolTechGateway, PlanUsage } from '../gateway/index.js';
@@ -161,20 +162,27 @@ function billingLinks(
     }
     if (!esUrlDeStripe(enlace)) return fail(ENLACE_NO_STRIPE);
     const precios = anual ? plan.anual : plan.mensual;
-    const cada = anual ? 'al año' : 'al mes';
+    const { alMes, alAno } = PERIODO_COBRO[ctx.language];
+    const cada = anual ? alAno : alMes;
+    const extra = importe(precios.extra, plan.moneda, ctx.language);
+    const incluidos = plan.checkpointsIncluidos;
     return ok(
       {
         enlace,
         plan: plan.nombre,
         periodo: args.periodo,
-        precio: `${importe(precios.base, plan.moneda)} ${cada}`,
+        precio: `${importe(precios.base, plan.moneda, ctx.language)} ${cada}`,
         moneda: plan.moneda,
         checkpointsIncluidos: plan.checkpointsIncluidos,
-        checkpointExtra: `${importe(precios.extra, plan.moneda)} ${cada} por cada checkpoint por encima de ${plan.checkpointsIncluidos}`,
+        checkpointExtra: segunIdioma(ctx.language, {
+          es: `${extra} ${cada} por cada checkpoint por encima de ${incluidos}`,
+          en: `${extra} ${cada} for each checkpoint above ${incluidos}`,
+          fr: `${extra} ${cada} par checkpoint au-delà de ${incluidos}`,
+        }),
       },
       {
         avisos: [
-          'Precio y moneda son los que cobra Stripe a esta organización (la moneda la decide el sistema por su país): dalos tal cual. Generar el enlace no cobra nada: paga en la página segura de Stripe, donde ve el total (con impuestos y, si ya tiene más checkpoints de los incluidos, los extra) antes de confirmar. El enlace caduca a los 45 minutos: si caduca, se genera otro. Al pagar, el plan se activa solo.',
+          'Precio y moneda son los que cobra Stripe a esta organización (la moneda la decide el sistema por su país): copia importe y moneda exactos; el resto, en el idioma de tu respuesta. Generar el enlace no cobra nada: paga en la página segura de Stripe, donde ve el total (con impuestos y, si ya tiene más checkpoints de los incluidos, los extra) antes de confirmar. El enlace caduca a los 45 minutos: si caduca, se genera otro. Al pagar, el plan se activa solo.',
         ],
       }
     );

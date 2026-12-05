@@ -42,6 +42,13 @@ export interface BackendFailure {
  * Textos al cliente por idioma. `m` es el mensaje del backend (si trae uno) y `precio` el del extra.
  * `dashboard` y `license` son el panel y su página Licencia a los que se deriva al cliente.
  */
+/** «al mes»/«al año» de un precio, en el idioma del cliente (errores de cupo y enlace de pago). */
+export const PERIODO_COBRO: Record<FixedTextLanguage, { alMes: string; alAno: string }> = {
+  es: { alMes: 'al mes', alAno: 'al año' },
+  en: { alMes: 'per month', alAno: 'per year' },
+  fr: { alMes: 'par mois', alAno: 'par an' },
+};
+
 const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
   ({
     es: {
@@ -85,8 +92,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       unavailable: 'No he podido completarlo porque el panel no responde ahora mismo.',
       unavailable_tail: 'Inténtalo de nuevo en unos minutos.',
       locale: 'es-ES',
-      alAno: 'al año',
-      alMes: 'al mes',
+      ...PERIODO_COBRO.es,
     },
     en: {
       sinCambios: 'No changes have been made.',
@@ -131,8 +137,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       unavailable: "I couldn't complete it because the dashboard isn't responding right now.",
       unavailable_tail: 'Please try again in a few minutes.',
       locale: 'en-GB',
-      alAno: 'per year',
-      alMes: 'per month',
+      ...PERIODO_COBRO.en,
     },
     fr: {
       sinCambios: "Aucune modification n'a été effectuée.",
@@ -179,8 +184,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       unavailable: "Je n'ai pas pu le faire car le tableau de bord ne répond pas pour le moment.",
       unavailable_tail: 'Réessayez dans quelques minutes.',
       locale: 'fr-FR',
-      alAno: 'par an',
-      alMes: 'par mois',
+      ...PERIODO_COBRO.fr,
     },
   }) as const satisfies Record<FixedTextLanguage, unknown>;
 
