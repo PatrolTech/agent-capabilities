@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { accessLogsCsv } from '../domain/access-logs-csv.js';
 import { resolveDateRange } from '../domain/date-range.js';
+import { segunIdioma } from '../domain/language.js';
 import { checkpointQrImage } from '../domain/qr-image.js';
 import { scansCsv } from '../domain/scans-csv.js';
 import { fail, ok, type ToolResult } from '../domain/tool-result.js';
@@ -99,7 +100,7 @@ async function enviarQr(cp: CheckpointRef, files: FileSink): Promise<ToolResult<
 async function enviarExcelEscaneos(
   gateway: PatrolTechGateway,
   files: FileSink,
-  { org, token, tz }: CapabilityContext,
+  { org, token, tz, language }: CapabilityContext,
   args: z.infer<z.ZodObject<typeof excelParamSchema>>
 ): Promise<ToolResult<unknown>> {
   const periodoMalo = validarPeriodoExcel(args.desde, args.hasta);
@@ -133,13 +134,22 @@ async function enviarExcelEscaneos(
   }
   const bytes = scansCsv(escaneos, {
     tz,
+    idioma: language,
     ubicacionDe: (s) => [...(ubicaciones.get(s.checkpointName ?? '') ?? [])].join(' / '),
   });
   await enviarCsv(
     files,
     bytes,
-    `escaneos_${args.desde}_${args.hasta}.csv`,
-    `Escaneos del ${args.desde} al ${args.hasta} (${escaneos.length} filas). Se abre con Excel.`
+    segunIdioma(language, {
+      es: `escaneos_${args.desde}_${args.hasta}.csv`,
+      en: `scans_${args.desde}_${args.hasta}.csv`,
+      fr: `scans_${args.desde}_${args.hasta}.csv`,
+    }),
+    segunIdioma(language, {
+      es: `Escaneos del ${args.desde} al ${args.hasta} (${escaneos.length} filas). Se abre con Excel.`,
+      en: `Scans from ${args.desde} to ${args.hasta} (${escaneos.length} rows). Opens in Excel.`,
+      fr: `Scans du ${args.desde} au ${args.hasta} (${escaneos.length} lignes). S'ouvre avec Excel.`,
+    })
   );
   const avisos = hayMas
     ? [
@@ -152,7 +162,7 @@ async function enviarExcelEscaneos(
 async function enviarExcelAccesos(
   gateway: PatrolTechGateway,
   files: FileSink,
-  { org, token, tz }: CapabilityContext,
+  { org, token, tz, language }: CapabilityContext,
   args: z.infer<z.ZodObject<typeof excelAccesosParamSchema>>
 ): Promise<ToolResult<unknown>> {
   const periodoMalo = validarPeriodoExcel(args.desde, args.hasta);
@@ -216,13 +226,22 @@ async function enviarExcelAccesos(
   const nombres = new Map(u.ubicaciones.map((l) => [l.id, l.name]));
   const bytes = accessLogsCsv(registros, {
     tz,
+    idioma: language,
     ubicacionDe: (a) => nombres.get(a.locationId) ?? '',
   });
   await enviarCsv(
     files,
     bytes,
-    `accesos_${args.desde}_${args.hasta}.csv`,
-    `Accesos del ${args.desde} al ${args.hasta} (${registros.length} filas). Se abre con Excel.`
+    segunIdioma(language, {
+      es: `accesos_${args.desde}_${args.hasta}.csv`,
+      en: `access_${args.desde}_${args.hasta}.csv`,
+      fr: `acces_${args.desde}_${args.hasta}.csv`,
+    }),
+    segunIdioma(language, {
+      es: `Accesos del ${args.desde} al ${args.hasta} (${registros.length} filas). Se abre con Excel.`,
+      en: `Access logs from ${args.desde} to ${args.hasta} (${registros.length} rows). Opens in Excel.`,
+      fr: `Accès du ${args.desde} au ${args.hasta} (${registros.length} lignes). S'ouvre avec Excel.`,
+    })
   );
   if (corte.hayMas) {
     avisos.push(

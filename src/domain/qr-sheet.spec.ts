@@ -1,0 +1,100 @@
+import { PNG } from 'pngjs';
+import { create } from 'qrcode';
+import { describe, it, expect } from 'vitest';
+import {
+  QR_SHEET_CAPACITY,
+  QR_SHEET_HEIGHT_PX,
+  QR_SHEET_WIDTH_PX,
+  checkpointQrSheet,
+  checkpointQrSheets,
+  qrSheetText,
+} from './qr-sheet.js';
+
+const items = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    code: `PT-ABCDEF${String(i).padStart(4, '0')}`,
+    name: `Punto ${i}`,
+  }));
+
+/** Gris (0–255) del píxel; el PNG se lee a RGBA. */
+function gris(png: PNG, x: number, y: number): number {
+  return png.data[(y * png.width + x) * 4];
+}
+
+describe('checkpointQrSheet', () => {
+  it('una hoja A4 a 150 ppp en PNG', () => {
+    const png = PNG.sync.read(checkpointQrSheet(items(12)));
+    expect(png.width).toBe(QR_SHEET_WIDTH_PX);
+    expect(png.height).toBe(QR_SHEET_HEIGHT_PX);
+  });
+
+  it('pinta el QR en la primera celda con módulos de píxeles enteros y deja en blanco las celdas sin QR', () => {
+    const png = PNG.sync.read(checkpointQrSheet(items(1)));
+    // Celda 0: margen de página 60, relleno 12 y luego el QR con su zona de silencio de 4
+    // módulos. La esquina del patrón de posición (arriba a la izquierda) es negra.
+    const { modules } = create('PT-ABCDEF0000', { errorCorrectionLevel: 'M' });
+    const celdaW = Math.floor((QR_SHEET_WIDTH_PX - 120) / 3);
+    const celdaH = Math.floor((QR_SHEET_HEIGHT_PX - 120) / 4);
+    const hueco = Math.min(celdaW - 24, celdaH - 24 - 3 * 20);
+    const modulo = Math.floor(hueco / (modules.size + 8));
+    const qrX = 60 + Math.floor((celdaW - (modules.size + 8) * modulo) / 2);
+    const qrY = 60 + 12;
+    expect(gris(png, qrX + 4 * modulo, qrY + 4 * modulo)).toBe(0);
+    expect(gris(png, qrX + 4 * modulo - 1, qrY + 4 * modulo)).toBe(255); // zona de silencio
+    // La celda 1 (sin QR) solo tiene la línea de corte.
+    const x1 = 60 + celdaW;
+    for (let y = 60 + 5; y < 60 + celdaH - 5; y += 7) {
+      for (let x = x1 + 5; x < x1 + celdaW - 5; x += 7) expect(gris(png, x, y)).toBe(255);
+    }
+  });
+
+  it('el nombre bajo el QR cambia la imagen', () => {
+    const a = checkpointQrSheet([{ code: 'PT-1', name: 'Entrada' }]);
+    const b = checkpointQrSheet([{ code: 'PT-1', name: 'Salida' }]);
+    expect(a.equals(b)).toBe(false);
+  });
+
+  it('una hoja lleva de 1 a 12 QR', () => {
+    expect(() => checkpointQrSheet([])).toThrow(RangeError);
+    expect(() => checkpointQrSheet(items(QR_SHEET_CAPACITY + 1))).toThrow(RangeError);
+  });
+
+  it('nombres largos, URLs y caracteres fuera de la fuente no rompen la hoja', () => {
+    const png = checkpointQrSheet([
+      {
+        code: 'https://patroltech.online/c/PT-ABCDEFGHIJ?x=12345678901234567890',
+        name: 'x'.repeat(200),
+      },
+      { code: 'PT-2', name: 'Almacén 東京 «Œuvre»' },
+    ]);
+    expect(PNG.sync.read(png).width).toBe(QR_SHEET_WIDTH_PX);
+  });
+
+  it('un código tan largo que su QR no se escanearía impreso (módulos < 3 px) lanza', () => {
+    // 1200 caracteres: QR de 109 módulos, que en la celda quedan a 2 px.
+    expect(() => checkpointQrSheet([{ code: 'A'.repeat(1200), name: 'Largo' }])).toThrow(
+      /demasiado largo.*módulos de 2 px/
+    );
+  });
+});
+
+describe('checkpointQrSheets', () => {
+  it('una hoja cada 12 QR; sin QR, ninguna', () => {
+    expect(checkpointQrSheets(items(25))).toHaveLength(3);
+    expect(checkpointQrSheets(items(12))).toHaveLength(1);
+    expect(checkpointQrSheets([])).toEqual([]);
+  });
+});
+
+describe('qrSheetText', () => {
+  it('quita diacríticos y cambia por «?» lo que la fuente no tiene', () => {
+    expect(qrSheetText('Almacén Ñandú Château')).toBe('Almacen Nandu Chateau');
+    expect(qrSheetText('Straße Œuvre')).toBe('Strasse OEuvre');
+    expect(qrSheetText('東京 1')).toBe('?? 1');
+    expect(qrSheetText('  a\n b ')).toBe('a b');
+  });
+
+  it('un emoji (fuera del plano básico) es un solo «?»', () => {
+    expect(qrSheetText('Puerta \u{1F6AA} 1')).toBe('Puerta ? 1');
+  });
+});

@@ -1,4 +1,5 @@
 import { toBuffer } from 'qrcode';
+import { QR_ERROR_CORRECTION, QR_QUIET_ZONE_MODULES } from './qr-options.js';
 
 /**
  * Lado del PNG en píxeles: a 300 ppp son ~8,5 cm, de sobra para imprimir y
@@ -16,20 +17,17 @@ export interface QrImage {
  * Imagen del QR de un checkpoint (el texto `PT-XXXXXXXXXX` o una URL) lista para
  * imprimir, con el pie que la acompaña en el mensaje.
  *
- * `qrcode` sin canvas solo pinta el QR; escribir el nombre y el
- * código al pie DENTRO del PNG exigiría una dependencia nativa (canvas) o una
- * fuente de mapa de bits propia. El nombre y el código van en el `caption` del
- * mensaje; si hace falta en la propia imagen, se compone aquí sin cambiar a
- * los llamadores.
+ * Solo el QR: el nombre y el código van en el `caption` del mensaje. Si hacen
+ * falta dentro del PNG, la hoja de QR (qr-sheet.ts) ya los escribe con su fuente
+ * de mapa de bits, sin dependencias nativas: se puede componer aquí con ella sin
+ * cambiar a los llamadores.
  */
 export async function checkpointQrImage(input: { code: string; name: string }): Promise<QrImage> {
   const png = await toBuffer(input.code, {
     type: 'png',
     width: QR_IMAGE_SIZE_PX,
-    // Margen de 4 módulos: el mínimo que pide el estándar para que lea bien impreso.
-    margin: 4,
-    // M (~15 % recuperable): aguanta una pegatina algo rayada sin engordar el QR.
-    errorCorrectionLevel: 'M',
+    margin: QR_QUIET_ZONE_MODULES,
+    errorCorrectionLevel: QR_ERROR_CORRECTION,
   });
   return { png, caption: `${input.name}\n${input.code}` };
 }

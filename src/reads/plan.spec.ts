@@ -209,6 +209,35 @@ describe('enlace_contratar_plan', () => {
     });
   });
 
+  it('precio y checkpoint extra en el idioma del cliente (en y fr), con importe y moneda exactos', async () => {
+    const en = readHarness({ ctx: { organizations: [admin], country: 'ES', language: 'en' } });
+    const outEn = await en.run('enlace_contratar_plan', { plan: 'pro', periodo: 'mensual' });
+    expect(outEn.data).toMatchObject({
+      precio: '€11 per month',
+      moneda: 'EUR',
+      checkpointExtra: '€3 per month for each checkpoint above 12',
+    });
+    expect(outEn.avisos?.join(' ')).toMatch(/copia importe y moneda exactos/);
+    expect(outEn.avisos?.join(' ')).not.toMatch(/tal cual/);
+
+    const fr = readHarness({ ctx: { organizations: [admin], country: 'ES', language: 'fr' } });
+    const outFr = await fr.run('enlace_contratar_plan', { plan: 'pro', periodo: 'anual' });
+    expect(outFr.data).toMatchObject({
+      precio: '110 € par an',
+      checkpointExtra: '30 € par an par checkpoint au-delà de 12',
+    });
+  });
+
+  it('una moneda que Intl no admite no rompe el enlace ya creado: importe y moneda tal cual', async () => {
+    const { run, gateway } = setup();
+    gateway.plans = gateway.plans.map((p) => ({ ...p, moneda: 'EURO' }));
+
+    const out = await run('enlace_contratar_plan', { plan: 'pro', periodo: 'mensual' });
+
+    expect(out.data).toMatchObject({ moneda: 'EURO', precio: '11 EURO al mes' });
+    expect(gateway.paymentLinks).toHaveLength(1);
+  });
+
   it('la moneda la decide el backend: se da la que devuelve, sin regla propia por país', async () => {
     const { run, gateway } = setup();
     // País España y moneda USD: no se corrige ni avisa, va la del backend (la que cobra Stripe).

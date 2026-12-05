@@ -1,4 +1,5 @@
 import type { FixedTextLanguage } from './language.js';
+import { formatMoney } from './money.js';
 import { resolveUrls, type PatrolTechUrls, type TextPolicyOptions } from './urls.js';
 
 /**
@@ -42,6 +43,13 @@ export interface BackendFailure {
  * Textos al cliente por idioma. `m` es el mensaje del backend (si trae uno) y `precio` el del extra.
  * `dashboard` y `license` son el panel y su página Licencia a los que se deriva al cliente.
  */
+/** «al mes»/«al año» de un precio, en el idioma del cliente (errores de cupo y enlace de pago). */
+export const PERIODO_COBRO: Record<FixedTextLanguage, { alMes: string; alAno: string }> = {
+  es: { alMes: 'al mes', alAno: 'al año' },
+  en: { alMes: 'per month', alAno: 'per year' },
+  fr: { alMes: 'par mois', alAno: 'par an' },
+};
+
 const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
   ({
     es: {
@@ -84,9 +92,6 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       not_found: 'Eso ya no existe en el panel: quizá se borró desde allí.',
       unavailable: 'No he podido completarlo porque el panel no responde ahora mismo.',
       unavailable_tail: 'Inténtalo de nuevo en unos minutos.',
-      locale: 'es-ES',
-      alAno: 'al año',
-      alMes: 'al mes',
     },
     en: {
       sinCambios: 'No changes have been made.',
@@ -130,9 +135,6 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       not_found: 'That no longer exists in the dashboard: it may have been deleted there.',
       unavailable: "I couldn't complete it because the dashboard isn't responding right now.",
       unavailable_tail: 'Please try again in a few minutes.',
-      locale: 'en-GB',
-      alAno: 'per year',
-      alMes: 'per month',
     },
     fr: {
       sinCambios: "Aucune modification n'a été effectuée.",
@@ -178,9 +180,6 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
         "Cela n'existe plus dans le tableau de bord : il a peut-être été supprimé depuis là.",
       unavailable: "Je n'ai pas pu le faire car le tableau de bord ne répond pas pour le moment.",
       unavailable_tail: 'Réessayez dans quelques minutes.',
-      locale: 'fr-FR',
-      alAno: 'par an',
-      alMes: 'par mois',
     },
   }) as const satisfies Record<FixedTextLanguage, unknown>;
 
@@ -338,7 +337,7 @@ export function translateBackendError(
   }
   if (status === 409 && code === 'EXTRA_CHECKPOINT_CONFIRMATION_REQUIRED') {
     // Nunca se confirma el cobro desde el bot (`confirmExtraBilling`): se deriva al panel.
-    const precio = extraPrice(err.body, t);
+    const precio = extraPrice(err.body, idioma);
     return say(
       'extra_checkpoint',
       neutral ? neutral.extra_checkpoint(precio) : t.extra_checkpoint(precio),
@@ -447,20 +446,18 @@ export function backendErrorCode(err: PatrolTechApiError): string | undefined {
   return readErrorBody(err.body).code;
 }
 
-/** `extraPrice` del 409: importe en céntimos, moneda e intervalo en que se cobra. */
-function extraPrice(
-  body: unknown,
-  t: { locale: string; alAno: string; alMes: string }
-): string | undefined {
+/**
+ * `extraPrice` del 409: importe en céntimos, moneda e intervalo en que se cobra.
+ * Con el mismo formato que el precio del enlace de pago (`formatMoney`).
+ */
+function extraPrice(body: unknown, idioma: FixedTextLanguage): string | undefined {
   const p = field(body, 'extraPrice');
   const amount = field(p, 'amount');
   const currency = text(field(p, 'currency'));
   const interval = field(p, 'interval');
   if (typeof amount !== 'number' || !currency) return undefined;
-  const importe = new Intl.NumberFormat(t.locale, { style: 'currency', currency }).format(
-    amount / 100
-  );
-  return `${importe} ${interval === 'year' ? t.alAno : t.alMes}`;
+  const { alAno, alMes } = PERIODO_COBRO[idioma];
+  return `${formatMoney(amount / 100, currency, idioma)} ${interval === 'year' ? alAno : alMes}`;
 }
 
 /**

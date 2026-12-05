@@ -161,6 +161,21 @@ describe('enviar_excel_escaneos', () => {
     );
   });
 
+  it('en el idioma del turno: nombre, pie y cabeceras del fichero en inglés', async () => {
+    const { run, files } = readHarness({ ctx: { language: 'en' } });
+
+    await run('enviar_excel_escaneos', { desde: '2026-07-01', hasta: '2026-07-31' });
+
+    const doc = files!.documents[0];
+    expect(doc.filename).toBe('scans_2026-07-01_2026-07-31.csv');
+    expect(doc.caption).toMatch(
+      /^Scans from 2026-07-01 to 2026-07-31 \(\d+ rows\)\. Opens in Excel\.$/
+    );
+    expect(texto(doc.bytes).split('\r\n')[0]).toBe(
+      '\uFEFFDate;Patroller;Checkpoint;Location;Validation;Suspicious;GPS distance (m);Device;Battery %'
+    );
+  });
+
   it('pagina el backend hasta el tope de 2.000 filas y avisa de que hay más', async () => {
     const { run, gateway, files } = readHarness();
     gateway.scans = muchos(2050);
@@ -280,6 +295,20 @@ describe('enviar_excel_accesos (B3)', () => {
     expect(lineas[2]).toBe(
       '2026-10-10 08:30:00;Salida;Sede Central;;;;Ana Sanz;12345678Z;Limpiezas SA;;'
     );
+  });
+
+  it('en el idioma del turno: el fichero de accesos en inglés', async () => {
+    const { run, gateway, files } = readHarness({ ctx: { language: 'en' } });
+    gateway.accessLogs = ACCESOS;
+
+    await run('enviar_excel_accesos', { desde: '2026-10-01', hasta: '2026-10-10' });
+
+    const doc = files!.documents[0];
+    expect(doc.filename).toBe('access_2026-10-01_2026-10-10.csv');
+    expect(doc.caption).toMatch(/^Access logs from 2026-10-01 to 2026-10-10/);
+    const lineas = texto(doc.bytes).split('\r\n');
+    expect(lineas[0].startsWith('\uFEFFDate;Type;Location;')).toBe(true);
+    expect(lineas[2]).toContain(';Exit;');
   });
 
   it('rechaza periodos de más de 31 días', async () => {
