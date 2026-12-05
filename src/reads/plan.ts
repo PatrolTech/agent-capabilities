@@ -6,7 +6,7 @@ import {
   translateBackendError,
 } from '../domain/backend-errors.js';
 import { FALTA_PAIS, normalizeCountry } from '../domain/country.js';
-import { importe } from '../domain/money.js';
+import { formatMoney } from '../domain/money.js';
 import { segunIdioma, type FixedTextLanguage } from '../domain/language.js';
 import type { PatrolTechUrls, TextPolicyOptions } from '../domain/urls.js';
 import { fail, ok, type ToolResult } from '../domain/tool-result.js';
@@ -140,6 +140,14 @@ function billingLinks(
       );
     }
     const anual = args.periodo === 'anual';
+    // Los importes, antes de pedir el enlace: si algo falla al formatearlos no queda
+    // un checkout abierto sin dar.
+    const precios = anual ? plan.anual : plan.mensual;
+    const { alMes, alAno } = PERIODO_COBRO[ctx.language];
+    const cada = anual ? alAno : alMes;
+    const precio = `${formatMoney(precios.base, plan.moneda, ctx.language)} ${cada}`;
+    const extra = formatMoney(precios.extra, plan.moneda, ctx.language);
+    const incluidos = plan.checkpointsIncluidos;
     let enlace: string;
     try {
       enlace = await gateway.createCheckoutLink(
@@ -161,17 +169,12 @@ function billingLinks(
       return falloEnlace(err, ctx.language, policy);
     }
     if (!esUrlDeStripe(enlace)) return fail(ENLACE_NO_STRIPE);
-    const precios = anual ? plan.anual : plan.mensual;
-    const { alMes, alAno } = PERIODO_COBRO[ctx.language];
-    const cada = anual ? alAno : alMes;
-    const extra = importe(precios.extra, plan.moneda, ctx.language);
-    const incluidos = plan.checkpointsIncluidos;
     return ok(
       {
         enlace,
         plan: plan.nombre,
         periodo: args.periodo,
-        precio: `${importe(precios.base, plan.moneda, ctx.language)} ${cada}`,
+        precio,
         moneda: plan.moneda,
         checkpointsIncluidos: plan.checkpointsIncluidos,
         checkpointExtra: segunIdioma(ctx.language, {

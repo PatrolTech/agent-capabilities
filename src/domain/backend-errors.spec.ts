@@ -66,7 +66,8 @@ describe('translateBackendError', () => {
       })
     );
     expect(r.kind).toBe('extra_checkpoint');
-    expect(r.mensajeCliente).toMatch(/3,00\s€ al mes/);
+    // El mismo formato que el precio del enlace de pago (formatMoney).
+    expect(r.mensajeCliente).toContain('de 3 € al mes.');
     expect(r.mensajeCliente).toContain('desde el panel');
   });
 
@@ -308,7 +309,7 @@ describe('translateBackendError', () => {
       }),
       'en'
     );
-    expect(r409.mensajeCliente).toMatch(/€36\.00 per year/);
+    expect(r409.mensajeCliente).toContain('€36 per year');
     expect(translateBackendError(apiError(403, {}), 'en').mensajeCliente).toMatch(
       /No changes have been made/
     );
@@ -332,7 +333,7 @@ describe('translateBackendError', () => {
       }),
       'fr'
     );
-    expect(r409.mensajeCliente).toMatch(/3,00\s€ par mois/);
+    expect(r409.mensajeCliente).toContain('3 € par mois');
     expect(translateBackendError(apiError(403, {}), 'fr').mensajeCliente).toMatch(
       /Aucune modification n'a été effectuée/
     );

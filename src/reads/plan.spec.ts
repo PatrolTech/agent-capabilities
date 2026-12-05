@@ -228,6 +228,16 @@ describe('enlace_contratar_plan', () => {
     });
   });
 
+  it('una moneda que Intl no admite no rompe el enlace ya creado: importe y moneda tal cual', async () => {
+    const { run, gateway } = setup();
+    gateway.plans = gateway.plans.map((p) => ({ ...p, moneda: 'EURO' }));
+
+    const out = await run('enlace_contratar_plan', { plan: 'pro', periodo: 'mensual' });
+
+    expect(out.data).toMatchObject({ moneda: 'EURO', precio: '11 EURO al mes' });
+    expect(gateway.paymentLinks).toHaveLength(1);
+  });
+
   it('la moneda la decide el backend: se da la que devuelve, sin regla propia por país', async () => {
     const { run, gateway } = setup();
     // País España y moneda USD: no se corrige ni avisa, va la del backend (la que cobra Stripe).
