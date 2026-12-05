@@ -696,3 +696,54 @@ describe('translateActionError', () => {
     expect(translateActionError(new Error('boom'), 'fr', DEFAULT_URLS).kind).toBe('unavailable');
   });
 });
+
+// El backend pasa a dar el `message` en inglés (los `code`, `resource` y `limit` no cambian):
+// el texto al cliente se construye en su idioma y nunca repite ese mensaje.
+describe('translateBackendError · mensaje del backend en inglés', () => {
+  const EN = 'You have reached the checkpoints limit of your plan (5).';
+  const conMensajeEn = [
+    apiError(402, {
+      code: 'CHECKPOINT_LIMIT_REACHED',
+      message: EN,
+      resource: 'checkpoints',
+      limit: 5,
+    }),
+    apiError(402, { code: 'USER_LIMIT_REACHED', message: EN }),
+    apiError(402, { message: EN }),
+    apiError(409, {
+      code: 'EXTRA_CHECKPOINT_CONFIRMATION_REQUIRED',
+      message: 'This checkpoint exceeds your plan and adds an extra charge.',
+      extraPrice: { currency: 'EUR', interval: 'month', amount: 300 },
+    }),
+    apiError(502, { code: 'BILLING_UPDATE_FAILED', message: 'Billing update failed.' }),
+  ];
+
+  it.each(['es', 'en', 'fr'] as const)(
+    'en %s ningún texto sale del mensaje del backend',
+    (idioma) => {
+      for (const err of conMensajeEn) {
+        for (const upsell of [true, false]) {
+          const texto = translateBackendError(err, idioma, { upsell }).mensajeCliente;
+          expect(texto).not.toMatch(/You have reached|exceeds your plan|Billing update failed/);
+        }
+      }
+    }
+  );
+
+  it('402 con recurso y límite: el texto en español sale del `code` y de los números', () => {
+    expect(translateBackendError(conMensajeEn[0], 'es').mensajeCliente).toBe(
+      'Has alcanzado el límite de checkpoints de tu plan (5). No se ha hecho ningún cambio. ' +
+        'Puedes ampliar el plan en Licencia: https://dashboard.patroltech.online/license'
+    );
+  });
+
+  it('502 BILLING_UPDATE_FAILED → panel no disponible, sin el mensaje', () => {
+    expect(translateBackendError(conMensajeEn[4], 'es').kind).toBe('unavailable');
+  });
+
+  it('un 4xx sin `code` conocido y con el mensaje en inglés no se repite en español', () => {
+    expect(
+      translateBackendError(apiError(400, enveloped('Name is required', {})), 'es').mensajeCliente
+    ).toBe('El panel no ha aceptado los datos. No se ha hecho ningún cambio.');
+  });
+});

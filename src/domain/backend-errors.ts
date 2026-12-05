@@ -1,4 +1,4 @@
-import type { FixedTextLanguage } from './language.js';
+import { detectLanguage, type FixedTextLanguage } from './language.js';
 import { formatMoney } from './money.js';
 import { resolveUrls, type PatrolTechUrls, type TextPolicyOptions } from './urls.js';
 
@@ -431,11 +431,16 @@ export function translateBackendError(
   if (status === 451) return say('policies_pending', t.policies_pending, sinCambios);
   // 404: se borró (desde el panel o en otra conversación) entre proponer y confirmar.
   if (status === 404) return say('not_found', t.not_found, sinCambios);
-  // El mensaje del backend solo se repite en español, si se entiende y si el `code` no es uno que
-  // se traduce (esos nunca llevan el mensaje): en inglés y francés (va en español o es técnico) y los
-  // internos («unique_user_role_scope already exists») van con el genérico.
+  // Último recurso: el mensaje del backend solo se repite en español, si se lee como español (el
+  // backend lo da cada vez más en inglés), si se entiende y si el `code` no es uno que se traduce
+  // (esos nunca llevan el mensaje). En inglés y francés y los internos («unique_user_role_scope
+  // already exists») van con el genérico.
   const legible =
-    idioma === 'es' && message && !MENSAJE_TECNICO_RE.test(message) && !codigoConocido(code)
+    idioma === 'es' &&
+    message &&
+    detectLanguage(message) === 'es' &&
+    !MENSAJE_TECNICO_RE.test(message) &&
+    !codigoConocido(code)
       ? message
       : undefined;
   if (status >= 400 && status < 500)
