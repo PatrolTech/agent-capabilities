@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { create } from 'qrcode';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   QR_SHEET_CAPACITY,
   QR_SHEET_HEIGHT_PX,
@@ -103,6 +103,26 @@ describe('checkpointQrSheets', () => {
     expect(antesDeAcabar).toBe(true);
   });
 
+  describe('errores del stream del PNG', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('un error de la compresión rechaza la promesa (no la deja colgada)', async () => {
+      vi.spyOn(PNG.prototype, 'pack').mockImplementation(function (this: PNG) {
+        setImmediate(() => this.emit('error', new Error('zlib roto')));
+        return this;
+      });
+      await expect(checkpointQrSheets(items(1))).rejects.toThrow('zlib roto');
+    });
+
+    it('también uno emitido en el acto y sin Error (pngjs emite texto)', async () => {
+      vi.spyOn(PNG.prototype, 'pack').mockImplementation(function (this: PNG) {
+        this.emit('error', 'No data provided');
+        return this;
+      });
+      await expect(checkpointQrSheets(items(1))).rejects.toThrow('No data provided');
+    });
+  });
+
   it('un código que no cabe rechaza la promesa', async () => {
     await expect(checkpointQrSheets([{ code: 'A'.repeat(1200), name: 'Largo' }])).rejects.toThrow(
       RangeError
@@ -131,6 +151,22 @@ describe('qrSheetText', () => {
 
   it('un emoji (fuera del plano básico) es un solo «?»', () => {
     expect(qrSheetText('Puerta \u{1F6AA} 1')).toBe('Puerta ? 1');
+  });
+
+  it('cada grafema que no se dibuja es un solo «?»: coreano, emoji compuestos, banderas', () => {
+    // NFD descompone cada sílaba coreana en tres jamos: antes salían «??????».
+    expect(qrSheetText('한국 1')).toBe('?? 1');
+    expect(qrSheetText('Sala \u{1F468}\u200D\u{1F469}\u200D\u{1F467}')).toBe('Sala ?');
+    expect(qrSheetText('\u{1F44D}\u{1F3FD} ok')).toBe('? ok');
+    expect(qrSheetText('\u{1F1EA}\u{1F1F8} Madrid')).toBe('? Madrid');
+    expect(qrSheetText('\u2764\uFE0F 1')).toBe('? 1');
+  });
+
+  it('la puntuación tipográfica del móvil y las formas compatibles salen en ASCII', () => {
+    expect(qrSheetText('O’Brien – Sala “A” — ‘B’')).toBe(`O'Brien - Sala "A" - 'B'`);
+    expect(qrSheetText('ﬁn… Ａ1')).toBe('fin... A1');
+    // Marcas sueltas, sin letra a la que ir: no dibujan nada.
+    expect(qrSheetText('a\u0301\u0323 \u0301b')).toBe('a b');
   });
 });
 

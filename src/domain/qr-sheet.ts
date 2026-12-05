@@ -137,13 +137,16 @@ function fuente(): ReadonlyMap<string, readonly number[]> {
  * NOTE: sin dependencias nativas (canvas) no hay rasterizador de fuentes; esta fuente
  * cubre ASCII y el latín de es/fr/pt (á, ñ, ü, è, â, ç, ã, ¿, ¡, º, ª, « »…). El resto
  * del latín sale sin el diacrítico («ł» → «l») y otros alfabetos (cirílico, árabe,
- * CJK…) como «?». Si hace falta más, una fuente bitmap mayor o `@napi-rs/canvas`.
+ * CJK…) como un «?» por grafema. Si hace falta más, una fuente bitmap mayor o `@napi-rs/canvas`.
  */
 const FUENTE: ReadonlyMap<string, readonly number[]> = fuente();
 const INTERROGACION = FUENTE.get('?')!;
 
-/** Ligaduras y letras con trazo, que NFD no separa de su base. */
-const LIGADURAS: Record<string, string> = {
+/**
+ * Ligaduras y letras con trazo, que NFKD no separa de su base, y la puntuación tipográfica
+ * que ponen los teclados del móvil («O’Brien», «Sala – 2»).
+ */
+const EQUIVALENTES: Readonly<Record<string, string>> = {
   ł: 'l',
   Ł: 'L',
   đ: 'd',
@@ -155,26 +158,46 @@ const LIGADURAS: Record<string, string> = {
   Œ: 'OE',
   ø: 'o',
   Ø: 'O',
+  '‘': "'", // ‘
+  '’': "'", // ’
+  '‚': "'", // ‚
+  '“': '"', // “
+  '”': '"', // ”
+  '„': '"', // „
+  '‐': '-', // ‐
+  '‒': '-', // ‒
+  '–': '-', // –
+  '—': '-', // —
+  '―': '-', // ―
 };
 
-/** Un carácter que la fuente no tiene, en los que sí: sin el diacrítico, la ligadura o «?». */
-function aLaFuente(c: string): string {
-  if (/\s/u.test(c)) return ' ';
-  const ligadura = LIGADURAS[c];
-  if (ligadura) return ligadura;
-  return [...c.normalize('NFD').replace(/\p{M}/gu, '')]
-    .map((x) => (FUENTE.has(x) ? x : '?'))
+const GRAFEMAS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * Un grafema que la fuente no tiene, en los caracteres que sí: sin el diacrítico («ź» → «z»),
+ * en su forma compatible («ﬁ» → «fi», «…» → «...»), con su equivalente («ß» → «ss», «’» → «'»)
+ * o, si algo no se puede dibujar, un solo «?»: un emoji con modificadores, una bandera o una
+ * sílaba coreana (que NFKD descompone en tres jamos) son un carácter para quien lo lee.
+ */
+function aLaFuente(grafema: string): string {
+  if (/^\s+$/u.test(grafema)) return ' ';
+  const base = [...grafema.normalize('NFKD').replace(/\p{M}/gu, '')]
+    .map((c) => (Object.hasOwn(EQUIVALENTES, c) ? EQUIVALENTES[c] : c))
     .join('');
+  // Solo marcas (un acento o un selector de variación sueltos): no se dibuja nada.
+  if (base === '') return '';
+  return [...base].every((c) => FUENTE.has(c)) ? base : '?';
 }
 
 /**
  * El texto en los caracteres que tiene la fuente: con sus tildes en es/fr/pt
- * («Recepción», «Entrée»), sin el diacrítico el resto del latín y «?» lo demás. Un
- * emoji (fuera del plano básico) es un solo «?».
+ * («Recepción», «Entrée»), sin el diacrítico el resto del latín y «?» lo demás. Cada
+ * grafema que no se puede dibujar (un emoji, también con tono de piel o de familia, un
+ * ideograma, una sílaba coreana) es un solo «?».
  */
 export function qrSheetText(text: string): string {
-  return [...text.normalize('NFC')]
-    .map((c) => (FUENTE.has(c) ? c : aLaFuente(c)))
+  return [...GRAFEMAS.segment(text.normalize('NFC'))]
+    .map(({ segment }) => (FUENTE.has(segment) ? segment : aLaFuente(segment)))
     .join('')
     .replace(/ {2,}/g, ' ')
     .trim();
@@ -314,15 +337,22 @@ function pintarHoja(items: readonly QrSheetItem[]): Lienzo {
   return lienzo;
 }
 
-/** El PNG comprimido en stream: zlib trabaja fuera del hilo principal. */
+/**
+ * El PNG comprimido en stream: zlib trabaja fuera del hilo principal (el filtrado de las filas
+ * sigue en él). Los píxeles son los de `PNG.sync.write`; los bytes no, porque el stream parte
+ * los datos en varios IDAT. Los oyentes van antes de `pack()`: un error, también uno que se
+ * emitiera en el acto, rechaza la promesa en vez de dejarla colgada.
+ */
 function comprimir(png: PNG): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const trozos: Buffer[] = [];
     png
-      .pack()
       .on('data', (trozo: Buffer) => trozos.push(trozo))
       .on('end', () => resolve(Buffer.concat(trozos)))
-      .on('error', reject);
+      .on('error', (err: unknown) =>
+        reject(err instanceof Error ? err : new Error(`PNG de la hoja de QR: ${String(err)}`))
+      )
+      .pack();
   });
 }
 
