@@ -235,6 +235,34 @@ describe('explicitLanguageRequest', () => {
     for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
   });
 
+  it('reconoce la petición con contexto si apunta a un solo idioma de destino', () => {
+    const casos: [string, string][] = [
+      ["I don't speak Spanish, can we continue in English?", 'en'],
+      ['Can you answer in English please', 'en'],
+      ['could you write to me in English', 'en'],
+      ['please switch to English', 'en'],
+      ['Sorry, can you speak English? I am from London', 'en'],
+      ['¿puedes escribirme en español?', 'es'],
+      ['hablemos en español', 'es'],
+      ['No entiendo, contéstame en español por favor', 'es'],
+      ['pouvez-vous répondre en français ?', 'fr'],
+      ['je ne parle pas espagnol, en français svp', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
+  it('las quejas sobre la app o un fichero no son petición, ni dos idiomas a la vez', () => {
+    for (const text of [
+      'The category shows in Spanish to me on the QR code and I would like it in English',
+      'The app keeps showing in Spanish',
+      'sigue saliendo en inglés',
+      "I don't speak Spanish",
+      'Can you reply in English or in French?',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
   it('no confunde con una petición la frase que solo menciona un idioma', () => {
     for (const text of [
       'Still comes up in. Spanish',

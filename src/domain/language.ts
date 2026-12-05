@@ -164,25 +164,17 @@ const REQUEST_FILLER = palabras(`
   le la langue merci oui
 `);
 const MAX_REQUEST_WORDS = 8;
+/** Más largo que esto ya no es una petición de idioma, es otra conversación. */
+const MAX_CONTEXT_WORDS = 40;
 
-/**
- * El idioma que el cliente PIDE explícitamente («English», «English please», «in
- * English», «Guide me in English», «en español», «castellano», «Spanish please»,
- * «en français», «in French», «en inglés»), o `null` si el mensaje no es esa
- * petición. Manda sobre `detectLanguage`: «English» no lleva palabras funcionales
- * y «en inglés» se leería como español.
- *
- * Solo cuenta si el mensaje es la petición y nada más (un idioma y palabras de
- * relleno, hasta 8 palabras): «Still comes up in Spanish» o «The app is in
- * Spanish» hablan de otra cosa. Techo: no entiende peticiones con más contexto
- * («I don't speak Spanish, can we continue in English?»).
- */
-export function explicitLanguageRequest(text: string): ReplyLanguage | null {
-  const words =
-    customerWords(text)
-      .toLowerCase()
-      .replace(/[’`]/g, "'")
-      .match(/\p{L}+(?:'\p{L}+)*/gu) ?? [];
+const palabrasDe = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .match(/\p{L}+(?:'\p{L}+)*/gu) ?? [];
+
+/** El idioma si `words` es SOLO la petición (un idioma y relleno); si no, `null`. */
+function pureRequest(words: readonly string[]): ReplyLanguage | null {
   if (words.length === 0 || words.length > MAX_REQUEST_WORDS) return null;
   const named = new Set<ReplyLanguage>();
   for (const word of words) {
@@ -191,6 +183,96 @@ export function explicitLanguageRequest(text: string): ReplyLanguage | null {
     else if (!REQUEST_FILLER.has(word)) return null;
   }
   return named.size === 1 ? [...named][0] : null;
+}
+
+const NOMBRE = `(${[...LANGUAGE_NAMES.keys()].join('|')})`;
+const L = String.raw`(?<![\p{L}'])`;
+const R = String.raw`(?![\p{L}'])`;
+/** Hasta 4 palabras de este conjunto entre el verbo y «in/en <idioma>» («write to me in»). */
+const hueco = (tokens: string): string =>
+  String.raw`(?:\s+(?:${tokens.trim().split(/\s+/).join('|')})){0,4}`;
+/** `\s+(?:in|to)\s+<idioma>` o `\s+en\s+<idioma>`: el idioma de destino, capturado. */
+const destino = (preposiciones: string): string =>
+  String.raw`\s+(?:${preposiciones})\s+${NOMBRE}${R}`;
+
+// Un verbo de RESPONDER o de SEGUIR LA CONVERSACIÓN y, tras unas pocas palabras de
+// relleno, «in/en <idioma>»: el idioma de destino es ese. Los verbos de la interfaz
+// («shows», «sent», «sale», «aparece») no están: «You sent me the CSV in Spanish» o
+// «sigue saliendo en inglés» son quejas sobre la app o un fichero, no la conversación.
+const ALTERNATIVA = new RegExp(
+  String.raw`^\s*(?:or|o|ou|and|y|et)\s+(?:(?:in|en)\s+)?${NOMBRE}${R}`,
+  'u'
+);
+
+const PETICION_CON_VERBO: readonly RegExp[] = [
+  new RegExp(
+    String.raw`${L}(?:continue|carry on|go on|switch|change|answer|reply|respond|write|speak|talk|chat|guide me|help me)${R}` +
+      hueco('to me us with please from now on all the rest only just back it conversation chat') +
+      destino('in|to'),
+    'gu'
+  ),
+  // «Can you speak English?» dentro de una frase, salvo negado («I don't speak Spanish»).
+  new RegExp(
+    String.raw`(?<!(?:don't|dont|do not|doesn't|can't|cant|cannot|not)\s+)${L}(?:speak|talk)\s+${NOMBRE}${R}`,
+    'gu'
+  ),
+  new RegExp(
+    String.raw`${L}(?:escrib\p{L}*|respond\p{L}*|respónd\p{L}*|contest\p{L}*|contést\p{L}*|habl\p{L}*|háblame|sigamos|seguimos|continuemos|cambia|cambiemos|pasa|pasemos)${R}` +
+      hueco('me nos conmigo por favor mejor a partir de ahora todo siempre el resto solo') +
+      destino('en'),
+    'gu'
+  ),
+  new RegExp(
+    String.raw`${L}(?:répond\p{L}*|repond\p{L}*|écri\p{L}*|ecri\p{L}*|parl\p{L}*|continu\p{L}*|passons|passez)${R}` +
+      hueco("me nous moi s'il vous plaît plait svp stp à partir de maintenant plutôt") +
+      destino('en'),
+    'gu'
+  ),
+];
+
+/**
+ * El idioma que el cliente PIDE explícitamente, o `null` si el mensaje no lo pide.
+ * Manda sobre `detectLanguage`: «English» no lleva palabras funcionales y «en
+ * inglés» se leería como español. Cuenta:
+ * - el mensaje que es solo la petición (un idioma y relleno, hasta 8 palabras):
+ *   «English», «English please», «Guide me in English», «en español», «castellano»;
+ * - un verbo de responder o seguir la conversación + «in/en <idioma>»: «I don't speak
+ *   Spanish, can we continue in English?», «please switch to English», «¿puedes
+ *   escribirme en español?», «pouvez-vous répondre en français ?»;
+ * - una cláusula que es solo «in/en <idioma>» con relleno: «je ne parle pas
+ *   espagnol, en français svp».
+ * Siempre que todo apunte a UN solo idioma. Las quejas sobre la interfaz o un
+ * fichero («The app is in Spanish», «You sent me the CSV in Spanish can I have it in
+ * English», «Still comes up in. Spanish») no cuentan. Techo: verbos y patrones
+ * fijos; una petición redactada de otra forma («I'd prefer English») no se ve.
+ */
+export function explicitLanguageRequest(text: string): ReplyLanguage | null {
+  const clean = customerWords(text);
+  const words = palabrasDe(clean);
+  const pura = pureRequest(words);
+  if (pura) return pura;
+  if (words.length === 0 || words.length > MAX_CONTEXT_WORDS) return null;
+
+  const pedidos = new Set<ReplyLanguage>();
+  const normal = clean.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
+  for (const re of PETICION_CON_VERBO) {
+    for (const m of normal.matchAll(re)) {
+      const language = LANGUAGE_NAMES.get(m[1]);
+      if (language) pedidos.add(language);
+      // «reply in English or in French»: el segundo idioma también es destino → no decide.
+      const otro = ALTERNATIVA.exec(normal.slice(m.index + m[0].length));
+      const alternativa = otro ? LANGUAGE_NAMES.get(otro[1]) : undefined;
+      if (alternativa) pedidos.add(alternativa);
+    }
+  }
+  for (const clausula of normal.split(/[,;.!?¿¡]/)) {
+    const w = palabrasDe(clausula);
+    if (w.includes('in') || w.includes('en')) {
+      const language = pureRequest(w);
+      if (language) pedidos.add(language);
+    }
+  }
+  return pedidos.size === 1 ? [...pedidos][0] : null;
 }
 
 /**
