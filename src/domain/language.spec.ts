@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   baseLanguage,
   detectLanguage,
+  explicitLanguageRequest,
   fixedTextLanguage,
   resolveReplyLanguage,
 } from './language.js';
@@ -83,6 +84,175 @@ describe('detectLanguage', () => {
   });
 });
 
+// Mensajes reales de un cliente inglés por WhatsApp (nombres de sitios cambiados). Con la
+// lista corta de palabras, «Dashboard on computer» o «Still comes up in. Spanish» no
+// decidían, y «[opción: opt-2]» (lo añade el canal) votaba español por su «ó».
+const CLIENTE_INGLES = [
+  'What is the price per month',
+  'Yes',
+  'Can I create sets of QR codes for multiple locations? And how do I assign sets to patrollers',
+  'Can you add the 5 checkpoints to one location named Northgate',
+  'Do I have to pay before the trial ends or everything saved will be deleted?',
+  'I will give it a try to see how practical it is and then come back to you l',
+  'I have an app as a director but the assigned patrollers will only be able to use it on web?',
+  'I have this on my iPhone',
+  'Anyone can select any guard name ?',
+  'Without their own log in',
+  'Yes please',
+  'How do I extract a report',
+  'North Gate today',
+  'How to change location in the new route',
+  'I want to create a different route for a different site Oakfield p',
+  'Route name Oakfield P and the checkpoints order you mentioned for 16:30-06:30 every 120 minutes',
+  'Mon-Friday 16:30-06:30 and Saturday 06:30 all the way to Monday 06:30',
+  'Create if outside of Northgate',
+  'Real site Oakfield P [opción: opt-2]',
+  'Check if I’ve done it',
+  'Oakfield T&W/P [opción: opt-1]',
+  'Confirmar',
+  'How many check ins do I have in total now',
+  'How much do you charge per month per extra checkpoint and extra route',
+  'And how much extra location',
+  'Why 1 dollar per check point per month or 10 dollar per year',
+  'I can’t download the QR codes in the app',
+  'How many check points do I have now',
+  'Where to find photos that guards take',
+  'English',
+  'Hi I don’t get any notification when guard scans',
+  'How do guards report an incident with pictures',
+  'English please',
+  'I can’t find quick actions',
+  'Dashboard on computer',
+  'My apps- incidents is in Spanish I would like to be English',
+  'Log it as request',
+  'Some words in the app are in Spanish',
+  'Dashboard',
+  'They are inactive because I turned them off as it’s not English',
+  'I will send you a screenshot, it says how many we codes a guard scanned, how can I see which ones they scanned',
+  'I filtered and I got nothing',
+  'Still nothing',
+  'You sent me Csv in Spanish can I have it in English',
+  'The website doesn’t allow proper use because of the bar at the bottom that doesn’t go away',
+  'Can a patroller use the app on iPhone too?',
+  'Is it new?',
+  'The guard submitted an incident with photos but the photos didn’t upload',
+  'It was in the app uploaded from gallery',
+  'I took a picture with camera for incidents and still didn’t upload',
+  'I can’t do it on iPhone browser because of the bar at the bottom I sent you earlier',
+  'The category shows in Spanish to me on the QR code and I would like it in English',
+  'Where does an archived checkpoint go and how do I bring it back',
+  'Guide me in English',
+  'I still have this page untranslated',
+  'Still comes up in. Spanish',
+  'How to add another location',
+  '[El usuario ha enviado una imagen]\n<<adjunto_del_cliente>>\nContenido de la imagen: una pantalla del panel con una tabla de escaneos y un filtro por vigilante sin resultados.\n<</adjunto_del_cliente>>',
+  'This one\n<<adjunto_del_cliente>>\nContenido de la imagen: la pantalla de incidencias de la app, con las categorías en español.\n<</adjunto_del_cliente>>',
+];
+
+const CLIENTE_ESPANOL = [
+  'No me llegan las notificaciones cuando escanean',
+  '¿Cómo descargo el informe de ayer?',
+  'Quiero añadir otro vigilante',
+  'El vigilante no puede escanear el QR',
+  'Dónde veo las fotos de las incidencias',
+  'Necesito cambiar la ruta de la noche',
+  'No funciona la app en el móvil',
+  'Hola, buenos días',
+  'Ya lo he hecho',
+  'Cuánto cuesta al mes',
+  'Sale en inglés y lo quiero en español',
+  'Vale, perfecto, muchas gracias',
+  'Pon la ronda cada dos horas',
+];
+
+const CLIENTE_FRANCES = [
+  "Bonjour, je n'arrive pas à scanner le QR",
+  'Comment je télécharge le rapport ?',
+  "Les photos ne s'affichent pas",
+  'Je veux ajouter un agent',
+  'Merci beaucoup',
+  "Où sont les rondes d'hier soir",
+  "Oui, c'est bon",
+  "Ça ne marche pas sur l'iPhone",
+  'Combien ça coûte par mois',
+  "L'agent n'a pas reçu la notification",
+  'Il faut changer la ronde de nuit',
+];
+
+describe('detectLanguage con mensajes reales de soporte', () => {
+  it('ningún mensaje del cliente inglés se lee como español ni francés', () => {
+    for (const text of CLIENTE_INGLES) {
+      expect([null, 'en'], text).toContain(detectLanguage(text));
+    }
+  });
+
+  it('decide inglés en los mensajes cortos que antes no decidían', () => {
+    for (const text of [
+      'Dashboard on computer',
+      'Still comes up in. Spanish',
+      'It was in the app uploaded from gallery',
+      'Log it as request',
+      'Is it new?',
+    ]) {
+      expect(detectLanguage(text), text).toBe('en');
+    }
+  });
+
+  it('detecta español en mensajes de soporte', () => {
+    for (const text of CLIENTE_ESPANOL) expect(detectLanguage(text), text).toBe('es');
+  });
+
+  it('detecta francés en mensajes de soporte', () => {
+    for (const text of CLIENTE_FRANCES) expect(detectLanguage(text), text).toBe('fr');
+  });
+
+  it('la opción pulsada que añade el canal («[opción: …]») no cuenta', () => {
+    expect(detectLanguage('Real site Oakfield P [opción: opt-2]')).toBeNull();
+    expect(detectLanguage('Yes, that one [option: opt-1]')).toBe('en');
+  });
+});
+
+describe('explicitLanguageRequest', () => {
+  it('reconoce la petición de un idioma', () => {
+    const casos: [string, string][] = [
+      ['English', 'en'],
+      ['English please', 'en'],
+      ['english.', 'en'],
+      ['in English', 'en'],
+      ['Guide me in English', 'en'],
+      ['Can you speak English?', 'en'],
+      ['en inglés', 'en'],
+      ['En ingles por favor', 'en'],
+      ['en anglais svp', 'en'],
+      ['en español', 'es'],
+      ['castellano', 'es'],
+      ['Spanish please', 'es'],
+      ['háblame en español', 'es'],
+      ['en français', 'fr'],
+      ["En français s'il vous plaît", 'fr'],
+      ['in French', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
+  it('no confunde con una petición la frase que solo menciona un idioma', () => {
+    for (const text of [
+      'Still comes up in. Spanish',
+      'My apps- incidents is in Spanish I would like to be English',
+      'Some words in the app are in Spanish',
+      'You sent me Csv in Spanish can I have it in English',
+      'Hello',
+      'Gracias',
+      '',
+      'English or Spanish',
+      'constructor',
+      'toString please',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+});
+
 describe('resolveReplyLanguage', () => {
   it('el cliente escribe en inglés aunque su contacto figure en español → inglés', () => {
     expect(
@@ -102,6 +272,11 @@ describe('resolveReplyLanguage', () => {
     expect(
       resolveReplyLanguage(['Hola, tengo un problema con la app', 'Thanks for your help'], 'es')
     ).toBe('en');
+  });
+
+  it('manda el idioma que el cliente pide en su último mensaje', () => {
+    expect(resolveReplyLanguage(['Hola, tengo un problema', 'en inglés'], 'es')).toBe('en');
+    expect(resolveReplyLanguage(['Where are the photos?', 'castellano'], 'en')).toBe('es');
   });
 
   it('si el último no decide, usa sus últimos 3 mensajes juntos', () => {
