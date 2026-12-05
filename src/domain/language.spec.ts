@@ -300,6 +300,41 @@ describe('explicitLanguageRequest', () => {
     }
   });
 
+  it('reconoce la preferencia dicha por el cliente («prefiero…», «I prefer…», «je préfère…»)', () => {
+    const casos: [string, string][] = [
+      ['Prefiero que me escribas en inglés', 'en'],
+      ['¿Puedes escribirme en inglés?', 'en'],
+      ['prefiero el francés', 'fr'],
+      ['Preferiría que me hables en español, por favor', 'es'],
+      ["I'd prefer French", 'fr'],
+      ['I would prefer English please', 'en'],
+      ['I prefer to talk in Spanish', 'es'],
+      ['we prefer English', 'en'],
+      ['Je préfère en anglais', 'en'],
+      ["je préfère l'espagnol", 'es'],
+      ['Je préférerais que vous me répondiez en français', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
+  it('no regresión: negadas, terceros y preferencias de otro no son petición', () => {
+    for (const text of [
+      'no me escribas en inglés',
+      'Prefiero que no me escribas en inglés',
+      'no prefiero inglés',
+      'mi jefe habla inglés',
+      'mi jefe prefiere inglés',
+      'My boss prefers English',
+      'He would prefer French',
+      "I don't prefer English",
+      'il préfère en anglais',
+      'Je ne préfère pas en anglais',
+      'Frances',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
   it('un nombre de idioma suelto sin tilde que también es nombre propio no es petición', () => {
     for (const text of ['Frances', 'Ingles', 'Castellano']) {
       expect(explicitLanguageRequest(text), text).toBeNull();

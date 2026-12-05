@@ -203,8 +203,9 @@ const formas = (lista: string): string => lista.trim().split(/\s+/).join('|');
 const NOMBRE = `(${[...LANGUAGE_NAMES.keys()].join('|')})`;
 const L = String.raw`(?<![\p{L}'])`;
 const R = String.raw`(?![\p{L}'])`;
-/** Hasta 4 palabras de este conjunto entre el verbo y «in/en <idioma>» («write to me in»). */
-const hueco = (relleno: string): string => String.raw`(?:\s+(?:${formas(relleno)})){0,4}`;
+/** Hasta `max` palabras de este conjunto entre el verbo y «in/en <idioma>» («write to me in»). */
+const hueco = (relleno: string, max = 4): string =>
+  String.raw`(?:\s+(?:${formas(relleno)})){0,${max}}`;
 /** `\s+(?:in|to)\s+<idioma>` o `\s+en\s+<idioma>`: el idioma de destino, capturado. */
 const destino = (preposiciones: string): string =>
   String.raw`\s+(?:${preposiciones})\s+${NOMBRE}${R}`;
@@ -270,6 +271,39 @@ const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
       'gu'
     ),
   },
+  // Una preferencia del cliente: el sujeto es él («I'd prefer French», «prefiero que me escribas
+  // en inglés», «je préfère en anglais»), no un tercero («My boss prefers English», «mi jefe
+  // prefiere inglés», «il préfère l'anglais»). «Que no me escribas» no casa: «no» no es relleno.
+  {
+    re: new RegExp(
+      String.raw`${L}(?:i|we)(?:'d|\s+would)?(?:\s+really)?\s+prefer${R}` +
+        hueco('it to be we you if could would speak talk write answer reply chat continue in the') +
+        String.raw`\s+${NOMBRE}${R}`,
+      'gu'
+    ),
+  },
+  {
+    re: new RegExp(
+      String.raw`${L}(?:prefiero|preferiría|preferiria)${R}` +
+        hueco(`
+          que me nos lo escribas escribieras hables hablaras contestes contestaras respondas
+          respondieras sigamos siguiéramos sigas mejor en el por favor
+        `) +
+        String.raw`\s+${NOMBRE}${R}`,
+      'gu'
+    ),
+  },
+  {
+    re: new RegExp(
+      String.raw`${L}je\s+(?:préfère|prefere|préférerais|prefererais)${R}` +
+        hueco(
+          'que vous tu me nous parliez répondiez repondiez écriviez ecriviez parles en le plutôt',
+          5
+        ) +
+        String.raw`\s+(?:l')?${NOMBRE}${R}`,
+      'gu'
+    ),
+  },
 ];
 
 /** Palabras que niegan lo que sigue: «Please don't answer in English», «ne me répondez pas en…». */
@@ -323,8 +357,9 @@ function sobreOtro(antes: readonly string[], sujetoDelCliente: boolean): boolean
  * («Please don't answer in English», «No hablemos en inglés») ni hable de otro
  * («Does the app speak Spanish?», «El vigilante habla en inglés»). Las quejas sobre la interfaz o un
  * fichero («The app is in Spanish», «You sent me the CSV in Spanish can I have it in
- * English», «Still comes up in. Spanish») no cuentan. Techo: verbos y patrones
- * fijos; una petición redactada de otra forma («I'd prefer English») no se ve.
+ * English», «Still comes up in. Spanish») no cuentan. También cuenta la preferencia del
+ * propio cliente: «I'd prefer French», «Prefiero que me escribas en inglés», «Je préfère en
+ * anglais». Techo: verbos y patrones fijos; una petición redactada de otra forma no se ve.
  */
 export function explicitLanguageRequest(text: string): ReplyLanguage | null {
   const clean = customerWords(text);
