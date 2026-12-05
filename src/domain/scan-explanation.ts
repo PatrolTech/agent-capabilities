@@ -284,8 +284,10 @@ const DISTANCIA_ES_RE =
 function validacionDesdeEspanol(
   validacion: string
 ): Pick<ScanValidationInput, 'validationStatus' | 'validationReason'> | undefined {
-  const [, textoEstado, textoMotivo] = /^(.*?)(?: \(motivo: (.*)\))?$/s.exec(validacion) ?? [];
-  if (textoEstado === undefined) return undefined;
+  // Siempre casa: el estado es todo el texto salvo un «(motivo: …)» final, que es opcional.
+  const m = /^(.*?)(?: \(motivo: (.*)\))?$/s.exec(validacion);
+  const textoEstado = m?.[1] ?? validacion;
+  const textoMotivo: string | undefined = m?.[2];
   const validationStatus =
     textoEstado === ES.sinEstado ? null : codigoOClave(ES.estados, textoEstado);
   if (validationStatus === undefined) return undefined;
