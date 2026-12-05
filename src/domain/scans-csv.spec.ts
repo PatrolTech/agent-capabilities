@@ -68,4 +68,37 @@ describe('scansCsv', () => {
       `2026-07-29 08:00:00;' =1+1;"'\t=1+1";'@Sede;válido;no;-3;'+34 600;5`
     );
   });
+
+  it('en inglés: cabeceras del Excel del panel y valores fijos traducidos', () => {
+    const csv = texto(
+      scansCsv(
+        [
+          scan({
+            validacion: 'rechazado: la verificación falló (motivo: el código no coincide)',
+            fraudFlagged: true,
+            motivosSospecha: ['GPS lejos'],
+          }),
+          scan({ validacion: 'pendiente de revisión: faltaban datos' }),
+          scan({ validacion: 'oculto por la retención de datos' }),
+        ],
+        { tz: 'UTC', ubicacionDe: () => 'HQ', idioma: 'en' }
+      )
+    ).slice(1);
+    const [cabecera, rechazado, pendiente, oculto] = csv.split('\r\n');
+    expect(cabecera).toBe(
+      'Date;Patroller;Checkpoint;Location;Validation;Suspicious;GPS distance (m);Device;Battery %'
+    );
+    expect(rechazado).toBe('2026-07-29 08:00:00;Juan Pérez;Entrada;HQ;Rejected;yes;;;');
+    expect(pendiente).toContain(';Pending review;no;');
+    expect(oculto).toContain(';Hidden (data retention);no;');
+  });
+
+  it('en francés', () => {
+    const csv = texto(scansCsv([scan()], { tz: 'UTC', ubicacionDe: () => 'Siège', idioma: 'fr' }));
+    const [cabecera, fila] = csv.slice(1).split('\r\n');
+    expect(cabecera).toBe(
+      'Date et heure;Agent;Checkpoint;Site;Validation;Suspect;Distance GPS (m);Appareil;Batterie %'
+    );
+    expect(fila).toBe('2026-07-29 08:00:00;Juan Pérez;Entrada;Siège;Vérifié;non;;;');
+  });
 });
