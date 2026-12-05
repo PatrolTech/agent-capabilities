@@ -10,6 +10,10 @@ import {
   qrSheetText,
 } from './qr-sheet.js';
 
+// Componer y comprimir hojas A4 en PNG es lento en CI (varios segundos por test con 12 QR): el
+// tope de 5 s por defecto cortaba tests que pasan.
+vi.setConfig({ testTimeout: 30_000 });
+
 const items = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     code: `PT-ABCDEF${String(i).padStart(4, '0')}`,
