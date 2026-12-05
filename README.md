@@ -100,11 +100,11 @@ Batch helpers (`reservarEnLote`, `liberarEnLote`, `aceptarEnLote`, `huellaDeProp
 
 `FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`. The CSV exports (file name, caption, headers and fixed values) follow `ctx.language`.
 
-For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code) instead of one image per checkpoint.
+For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code) instead of one image per checkpoint. It is synchronous and holds about 9 MB per sheet while drawing it.
 
 ## Language
 
-`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it. `importe(value, currency, language)` formats prices for the customer's language without changing amount or currency.
+`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it; negated requests («Please don't answer in English») and remarks about someone else («Does the app speak Spanish?») do not count, and a request in one of the last 3 messages still applies when the newer ones decide nothing («English», then «ok»). `formatMoney(value, currency, language)` formats prices for the customer's language without changing amount or currency (an unknown currency comes out as `<value> <currency>`).
 
 ## Channels
 

@@ -73,6 +73,11 @@ jobs:
 
       - run: npm run build
 
+      # The real ESM in dist, not vitest's: a CommonJS dependency imported the wrong
+      # way (pngjs, qrcode) only fails here.
+      - name: Import the built ESM
+        run: node -e "import('./dist/index.js').then(m=>{if(!m.checkpointQrSheets)process.exit(1)})"
+
       - name: Load the package as a consumer would
         run: |
           node --input-type=module -e "import { buildCatalog, SdkPatrolTechGateway } from '@patroltech/agent-capabilities'; const { reads } = buildCatalog({ gateway: new SdkPatrolTechGateway({ baseUrl: 'https://api.invalid' }) }, { channel: 'mcp' }); if (reads.length === 0) process.exit(1)"
