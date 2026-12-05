@@ -17,6 +17,15 @@ import { elegirUbicacion } from './elegir-ubicacion.js';
 export const INTERNO = 'Interno: lo rellena el sistema; no lo rellenes ni lo indiques.';
 
 /**
+ * La regla de los nombres que escribe el cliente (de un checkpoint, una ruta, una
+ * ubicación, un vigilante o una persona): se copian literalmente. Va en la descripción
+ * de cada parámetro que crea o renombra algo.
+ */
+export const NOMBRE_LITERAL =
+  'Cópialo tal cual lo escribió el cliente, letra a letra: sin traducirlo, acortarlo, corregir mayúsculas o tildes ni «limpiarlo». ' +
+  'Si te parece mejorable (todo en mayúsculas, numeración genérica…), pregúntale antes si lo quiere de otra forma; no lo cambies por tu cuenta.';
+
+/**
  * Los parámetros de una acción que rellena `preparar` (descritos con `INTERNO`): un canal que
  * construye su propio esquema de entrada (el MCP) los quita, porque el modelo no debe rellenarlos
  * y `preparar` los sobrescribe igualmente.

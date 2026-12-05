@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { segunIdioma } from '../domain/language.js';
 import { normalizeName } from '../domain/resolve-by-name.js';
 import { ubicacionPedida } from './support/elegir-ubicacion.js';
-import { INTERNO } from './support/shared.js';
+import { INTERNO, NOMBRE_LITERAL } from './support/shared.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
 /**
@@ -28,7 +28,7 @@ const editLocationParams = {
     .min(1)
     .max(255)
     .optional()
-    .describe('Nombre nuevo. OMÍTELO si no cambia.'),
+    .describe(`Nombre nuevo. OMÍTELO si no cambia. ${NOMBRE_LITERAL}`),
   direccion: z
     .string()
     .trim()

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { z } from 'zod';
 import { actionCatalog, CHECKPOINT_RECOVERY_WINDOW_MS } from './index.js';
+import { NOMBRE_LITERAL } from './support/shared.js';
 import type { ActionContext, ActionDefinition, ActionPrepareContext } from './types.js';
 import { PatrolTechApiError } from '../domain/backend-errors.js';
 import type { FixedTextLanguage } from '../domain/language.js';
@@ -90,14 +91,31 @@ describe('catálogo de acciones', () => {
 });
 
 describe('create_checkpoint', () => {
-  it('el parámetro nombre pide un nombre corto y limpio, sin prefijos genéricos ni mayúsculas', () => {
+  it('el parámetro nombre se copia literal del cliente y, si parece mejorable, se pregunta', () => {
     const descripcion = (action('create_checkpoint').params.nombre as z.ZodType).description ?? '';
-    expect(descripcion).toMatch(/corto, que describa el lugar y en formato normal/);
+    expect(descripcion).toMatch(/Cópialo tal cual lo escribió el cliente/);
     expect(descripcion).toMatch(
-      /No todo en mayúsculas, sin prefijos genéricos como «Checkpoint 1» o «Punto 3» ni numeración/
+      /sin traducirlo, acortarlo, corregir mayúsculas o tildes ni «limpiarlo»/
     );
-    expect(descripcion).toMatch(/propón la versión limpia/);
-    expect(descripcion).toMatch(/Si insiste en su formato, respétalo/);
+    expect(descripcion).toMatch(/pregúntale antes/);
+    expect(descripcion).not.toMatch(/versión limpia|propón/);
+  });
+
+  it('todas las acciones que crean o renombran algo piden el nombre literal', () => {
+    const conNombre: [string, string][] = [
+      ['create_checkpoint', 'nombre'],
+      ['edit_checkpoint', 'nombre'],
+      ['create_route', 'nombre'],
+      ['create_patroller', 'nombre'],
+      ['rename_patroller', 'nombre'],
+      ['edit_location', 'nombre'],
+      ['invite_user', 'nombre'],
+    ];
+    for (const [n, param] of conNombre) {
+      const schema = action(n).params[param] as z.ZodType | undefined;
+      expect(schema?.description ?? '', n).toContain(NOMBRE_LITERAL);
+    }
+    expect(action('create_checkpoint').descripcion).toMatch(/El nombre va literal/);
   });
 
   it('preparar: con una sola ubicación la elige sin preguntar y guarda su id', async () => {
@@ -187,6 +205,8 @@ describe('create_checkpoint', () => {
     expect(r.texto).toContain('PT-NEW0000001');
     expect(r.imagen?.caption).toBe('Entrada\nPT-NEW0000001');
     expect(r.imagen?.png.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    // Los datos del QR aparte, para montar la hoja de un lote sin leer el pie.
+    expect(r.qr).toEqual({ code: 'PT-NEW0000001', name: 'Entrada' });
   });
 
   it('ejecutar código manual: sin imagen, el código en texto', async () => {
@@ -198,6 +218,7 @@ describe('create_checkpoint', () => {
     });
     expect(pt.writes[0].input).toMatchObject({ metodo: 'manual_code' });
     expect(r.imagen).toBeUndefined();
+    expect(r.qr).toBeUndefined();
     expect(r.texto).toContain('el vigilante teclea PT-NEW0000001');
   });
 
@@ -221,6 +242,7 @@ describe('create_checkpoint', () => {
     });
     expect(r.texto).toContain('PT-RECUPERADO');
     expect(r.imagen).toBeDefined();
+    expect(r.qr).toEqual({ code: 'PT-RECUPERADO', name: 'Entrada' });
   });
 
   it('ejecutar: tras un timeout sin checkpoint reciente (o uno viejo con ese nombre), relanza el error original', async () => {
@@ -337,6 +359,8 @@ describe('create_patroller', () => {
     );
     expect(r.texto).not.toContain('no hay app');
     expect(r.imagen?.caption).toBe('Luis\nhttps://app.patroltech.online/org-1/ABCDEF12');
+    // El QR del enlace del vigilante no va a la hoja de checkpoints.
+    expect(r.qr).toBeUndefined();
   });
 
   it('ejecutar: si el alta falla (duplicado → 500) pero el vigilante existe con ese identificador, es un éxito', async () => {

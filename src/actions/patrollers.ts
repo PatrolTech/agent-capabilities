@@ -5,7 +5,7 @@ import { checkpointQrImage } from '../domain/qr-image.js';
 import { guardAppMessage } from '../domain/guard-app-message.js';
 import { segunIdioma } from '../domain/language.js';
 import type { CreatedPatroller } from '../gateway/index.js';
-import { INTERNO, maybeApplied, resolver } from './support/shared.js';
+import { INTERNO, maybeApplied, NOMBRE_LITERAL, resolver } from './support/shared.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
 /** Alta de un vigilante y cambiar su nombre o teléfono. */
@@ -15,7 +15,7 @@ import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.
 // ---------------------------------------------------------------------------
 
 const createPatrollerParams = {
-  nombre: z.string().trim().min(1).describe('Nombre del vigilante'),
+  nombre: z.string().trim().min(1).describe(`Nombre del vigilante. ${NOMBRE_LITERAL}`),
   telefono: z
     .string()
     .trim()
@@ -124,7 +124,7 @@ const editPatrollerParams = {
     .min(1)
     .max(255)
     .optional()
-    .describe('Nombre nuevo. OMÍTELO si no cambia.'),
+    .describe(`Nombre nuevo. OMÍTELO si no cambia. ${NOMBRE_LITERAL}`),
   telefono: z
     .string()
     .trim()

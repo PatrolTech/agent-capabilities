@@ -3,7 +3,7 @@ import { segunIdioma } from '../domain/language.js';
 import type { LocationRef, NewOrgUser } from '../gateway/index.js';
 import { ambito, ROL_LABEL_ACCION } from '../reads/support/roles.js';
 import { ubicacionPedida } from './support/elegir-ubicacion.js';
-import { buscarPorEmail, INTERNO, sinPlazaDeGestor } from './support/shared.js';
+import { buscarPorEmail, INTERNO, NOMBRE_LITERAL, sinPlazaDeGestor } from './support/shared.js';
 import {
   defineBotAction,
   ROLES,
@@ -22,7 +22,7 @@ import {
 const EMAIL_RE = /^[^\s@<>,;:()[\]"]+@[^\s@<>,;:()[\]"]+\.[^\s@<>,;:()[\]".]+$/;
 
 const inviteParams = {
-  nombre: z.string().trim().min(1).max(255).describe('Nombre de la persona'),
+  nombre: z.string().trim().min(1).max(255).describe(`Nombre de la persona. ${NOMBRE_LITERAL}`),
   email: z.string().trim().min(1).max(255).describe('Email con el que entrará al panel'),
   rol: z
     .enum(ROLES)

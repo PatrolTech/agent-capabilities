@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { OrganizationRef, SessionContext } from '../context.js';
 import type { FixedTextLanguage } from '../domain/language.js';
+import type { QrSheetItem } from '../domain/qr-sheet.js';
 import type { CambioDeCheckpoint } from '../domain/route-checkpoints.js';
 import type { CapabilityDeps, CapabilityEnv } from '../deps.js';
 import type { BotActionFlags, BotActionName } from './names.js';
@@ -56,6 +57,13 @@ export interface ActionImage {
 export interface ActionResult {
   texto: string;
   imagen?: ActionImage;
+  /**
+   * El QR del checkpoint recién creado (`create_checkpoint` con QR), con su código y su
+   * nombre tal como quedaron en el panel: lo que pide `checkpointQrSheet(s)` para montar
+   * la hoja de un lote sin leer el pie de la imagen. Solo checkpoints: el QR del enlace
+   * de un vigilante no lo lleva.
+   */
+  qr?: QrSheetItem;
 }
 
 export type BotActionParams<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
