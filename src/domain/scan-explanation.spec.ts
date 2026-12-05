@@ -257,4 +257,41 @@ describe('localizeScanExplanation', () => {
       ).validacion
     ).toBe('rejected: verification failed');
   });
+
+  it('una sola palabra en minúscula no es un código: no sale en español', () => {
+    const en = localizeScanExplanation(
+      {
+        validacion: 'rechazado (motivo: duplicado)',
+        motivosSospecha: ['duplicado'],
+      },
+      'en'
+    );
+    expect(en.validacion).toBeNull();
+    expect(en.motivosSospecha).toEqual(['flagged as suspicious with no detailed reason']);
+    expect(
+      localizeScanExplanation(
+        { validacion: 'rechazado: la verificación falló (motivo: duplicado)', motivosSospecha: [] },
+        'fr'
+      ).validacion
+    ).toBe('rejeté : la vérification a échoué');
+  });
+
+  it('un texto largo que casi parece un código se descarta en milisegundos (sin backtracking)', () => {
+    const inicio = performance.now();
+    for (const texto of ['A'.repeat(40) + '!', 'a_'.repeat(5000) + '!', 'aB'.repeat(5000)]) {
+      const en = localizeScanExplanation({ validacion: texto, motivosSospecha: [texto] }, 'en');
+      expect(en.validacion).toBeNull();
+      expect(en.motivosSospecha).toEqual(['flagged as suspicious with no detailed reason']);
+    }
+    expect(performance.now() - inicio).toBeLessThan(100);
+  });
+
+  it('un código desconocido (snake_case o camelCase) se conserva tal cual', () => {
+    const en = localizeScanExplanation(
+      { validacion: 'new_status (motivo: new_reason)', motivosSospecha: ['newRule'] },
+      'en'
+    );
+    expect(en.validacion).toBe('new_status (reason: new_reason)');
+    expect(en.motivosSospecha).toEqual(['newRule']);
+  });
 });

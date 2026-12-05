@@ -266,13 +266,21 @@ export function explainScan(
 // De vuelta del texto en español a los códigos (para los ficheros en otro idioma)
 // ---------------------------------------------------------------------------
 
-/** Un código del backend (`out_of_radius`, `gpsProximity`): no es texto de ningún idioma. */
-const CODIGO_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+/**
+ * Un código del backend (`out_of_radius`, `gpsProximity`): con guion bajo o una mayúscula por
+ * dentro. Una sola palabra en minúscula («duplicado») puede ser español: no es un código.
+ * Expresiones lineales y un tope de largo: sin alternativas solapadas que disparen el backtracking.
+ */
+const CODIGO_MAX = 64;
+const esCodigo = (texto: string): boolean =>
+  texto.length <= CODIGO_MAX &&
+  /^[A-Za-z][A-Za-z0-9_]*$/.test(texto) &&
+  /_|[a-z0-9][A-Z]/.test(texto);
 const ES = TEXTOS.es;
 const claveDe = (tabla: Record<string, string>, texto: string): string | undefined =>
   Object.keys(tabla).find((clave) => tabla[clave] === texto);
 const codigoOClave = (tabla: Record<string, string>, texto: string): string | undefined =>
-  claveDe(tabla, texto) ?? (CODIGO_RE.test(texto) ? texto : undefined);
+  claveDe(tabla, texto) ?? (esCodigo(texto) ? texto : undefined);
 const DISTANCIA_ES_RE =
   /^ \(el móvil estaba a (\d+) m del punto guardado(?:, con precisión GPS de ±(\d+) m)?\)$/;
 
@@ -308,7 +316,7 @@ function sospechaDesdeEspanol(motivos: readonly string[]): ScanValidationInput['
         ...(d ? { distanceMeters: Number(d[1]) } : {}),
         ...(d?.[2] ? { accuracyMeters: Number(d[2]) } : {}),
       };
-    } else if (CODIGO_RE.test(motivo)) flags[motivo] = { status: 'fail' };
+    } else if (esCodigo(motivo)) flags[motivo] = { status: 'fail' };
   }
   return flags;
 }
