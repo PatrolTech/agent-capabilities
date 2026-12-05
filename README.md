@@ -71,7 +71,7 @@ Each entry comes with its metadata (`meta`): a stable `id` (`rounds.get_status`)
 | `logger`         | no-op          | Receives failures with their detail; the model never does.                                                                            |
 | `defaultHeaders` | none           | `() => Record<string, string>`, evaluated per request (for example `X-Request-Id`). Any `Authorization` header it returns is dropped. |
 
-API rejections surface as `PatrolTechApiError` (status, path and body). `translateBackendError(err, language, options)` turns them into a message for the user in Spanish, English or French, written from the error `code` (and the numbers of a plan limit), never from the backend message, which is in Spanish or technical English. `callSdk(config, token, path, call)` runs any other `@patroltech/sdk-api` function the same way (per-call config, timeout, errors as `PatrolTechApiError`).
+API rejections surface as `PatrolTechApiError` (status, path and body). `translateBackendError(err, language, options)` turns them into a message for the user in Spanish, English or French, written from the error `code` (and the numbers of a plan limit), not from the backend message, which is in Spanish or technical English: only a Spanish reply to a 4xx without a known `code` repeats it, and only when it reads as plain Spanish. `callSdk(config, token, path, call)` runs any other `@patroltech/sdk-api` function the same way (per-call config, timeout, errors as `PatrolTechApiError`).
 
 ## Proposals and confirmation
 
@@ -104,7 +104,7 @@ For a batch of new checkpoints, `await checkpointQrSheets(items)` returns printa
 
 ## Language
 
-`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it; negated requests («Please don't answer in English») and remarks about someone else («Does the app speak Spanish?») do not count, and a request in one of the last 3 messages still applies when the newer ones decide nothing («English», then «ok»). `formatMoney(value, currency, language)` formats prices for the customer's language without changing amount or currency (an unknown currency comes out as `<value> <currency>`).
+`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it; negated requests («Please don't answer in English») and remarks about someone else («Does the app speak Spanish?») do not count, and a request in one of the last 3 messages still applies when the newer ones decide nothing («English», then «ok»). Fixed texts take that `ReplyLanguage` directly: `fixedTextLanguage`, which returned its argument unchanged, was removed in 0.4.0 (replace `fixedTextLanguage(x)` with `x`). `formatMoney(value, currency, language)` formats prices for the customer's language without changing amount or currency (an unknown currency comes out as `<value> <currency>`).
 
 ## Channels
 
