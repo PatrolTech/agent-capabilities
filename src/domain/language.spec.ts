@@ -36,6 +36,10 @@ describe('detectLanguage', () => {
     }
   });
 
+  it('«mes» y «has» no votan francés ni inglés', () => {
+    expect(detectLanguage('precio por mes')).toBe('es');
+  });
+
   it('detecta español', () => {
     expect(detectLanguage('Hola, no me funciona la app')).toBe('es');
     expect(detectLanguage('¿Cuánto cuesta?')).toBe('es');
@@ -225,7 +229,11 @@ describe('explicitLanguageRequest', () => {
       ['En ingles por favor', 'en'],
       ['en anglais svp', 'en'],
       ['en español', 'es'],
-      ['castellano', 'es'],
+      ['en castellano', 'es'],
+      ['Francés', 'fr'],
+      ['Français', 'fr'],
+      ['French', 'fr'],
+      ['Inglés', 'en'],
       ['Spanish please', 'es'],
       ['háblame en español', 'es'],
       ['en français', 'fr'],
@@ -261,6 +269,47 @@ describe('explicitLanguageRequest', () => {
     ]) {
       expect(explicitLanguageRequest(text), text).toBeNull();
     }
+  });
+
+  it('una petición negada no es petición', () => {
+    for (const text of [
+      "Please don't answer in English",
+      "Don't switch to English",
+      "I don't want to speak English",
+      'No me escribas en inglés',
+      'No hablemos en inglés',
+      'Ne me répondez pas en anglais',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('la negación de otra cláusula no anula la petición', () => {
+    expect(explicitLanguageRequest('No, please answer in English')).toBe('en');
+  });
+
+  it('hablar de lo que habla otro no es petición', () => {
+    for (const text of [
+      'Does the app speak Spanish?',
+      'do the guards speak Spanish',
+      'The guards speak Spanish',
+      'El vigilante habla en inglés',
+      'mi cliente respondió en inglés',
+      'il parle en anglais',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('un nombre de idioma suelto sin tilde que también es nombre propio no es petición', () => {
+    for (const text of ['Frances', 'Ingles', 'Castellano']) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('el mismo texto con la tilde descompuesta (NFD) se lee igual', () => {
+    expect(explicitLanguageRequest('en inglés'.normalize('NFD'))).toBe('en');
+    expect(explicitLanguageRequest('Français'.normalize('NFD'))).toBe('fr');
   });
 
   it('no confunde con una petición la frase que solo menciona un idioma', () => {
@@ -304,7 +353,15 @@ describe('resolveReplyLanguage', () => {
 
   it('manda el idioma que el cliente pide en su último mensaje', () => {
     expect(resolveReplyLanguage(['Hola, tengo un problema', 'en inglés'], 'es')).toBe('en');
-    expect(resolveReplyLanguage(['Where are the photos?', 'castellano'], 'en')).toBe('es');
+    expect(resolveReplyLanguage(['Where are the photos?', 'en castellano'], 'en')).toBe('es');
+  });
+
+  it('la petición de idioma de un mensaje anterior sigue valiendo si los últimos no deciden', () => {
+    expect(resolveReplyLanguage(['English', 'ok'], 'es')).toBe('en');
+    expect(resolveReplyLanguage(['en inglés', 'ok', '👍'], 'es')).toBe('en');
+    expect(resolveReplyLanguage(['Bonjour', 'English', 'ok'], 'es')).toBe('en');
+    // Un mensaje posterior que decide manda sobre la petición anterior.
+    expect(resolveReplyLanguage(['English', 'Hola, tengo un problema', 'ok'], 'en')).toBe('es');
   });
 
   it('si el último no decide, usa sus últimos 3 mensajes juntos', () => {

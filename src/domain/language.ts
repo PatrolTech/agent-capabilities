@@ -35,11 +35,12 @@ const FUNCTION_WORDS: Record<ReplyLanguage, ReadonlySet<string>> = {
     ayer mañana siempre nunca nada algo todo todos todas otro otra otros otras mismo misma cada aquí
     ahí allí así bien mal mejor ningún ninguna alguien hola gracias muchas buenos buenas buen días
     tardes noches vale perfecto claro perdón disculpa disculpe favor ayuda saludos semana hora
+    precio precios
     vigilante vigilantes ronda rondas informe incidencia incidencias ubicación móvil
   `),
   en: palabras(`
     the an and or of to in on at for with from by about into than then as
-    is are was were be been being am have has had having do does did don't doesn't didn't isn't aren't
+    is are was were be been being am have had having do does did don't doesn't didn't isn't aren't
     wasn't won't can can't cannot will would should could may might must i i'm i've i'll you your
     you're he she it it's its we they them my our their him her his this that that's these those
     what what's which who when where how why not no yes just but so if there there's here up out
@@ -55,7 +56,7 @@ const FUNCTION_WORDS: Record<ReplyLanguage, ReadonlySet<string>> = {
     est sont suis êtes sommes avons avez ont ai as était été être avoir fait faire peux peut veux
     voudrais pouvez voulez dois doit faut voir vois trouve trouver ajouter créer supprimer changer
     marche fonctionne affiche arrive je tu il elle nous vous ils elles moi toi lui leur leurs mon ma
-    mes ton ta votre vos notre nos ce cette ces cela ça mais pas ne oui non très aussi encore déjà
+    ton ta votre vos notre nos ce cette ces cela ça mais pas ne oui non très aussi encore déjà
     toujours jamais rien tout tous toute toutes autre même chaque maintenant aujourd'hui hier demain
     parce car donc alors mieux trop peu comment combien quoi quel quelle quels quelles pourquoi
     quand où bonjour bonsoir salut merci beaucoup plaît svp stp désolé c'est j'ai mois semaine
@@ -74,6 +75,17 @@ const CHAR_SIGNALS: Record<Exclude<ReplyLanguage, 'en'>, RegExp> = {
   fr: /[çàèêœâîôûùëï]/,
 };
 const CHAR_SIGNAL_WEIGHT = 2;
+
+/**
+ * El texto como se compara: NFC (una «é» tecleada como «e» + acento combinado es
+ * la misma «é»), en minúsculas y con el apóstrofo tipográfico como «'».
+ */
+const normaliza = (text: string): string =>
+  text.normalize('NFC').toLowerCase().replace(/[’`]/g, "'");
+
+/** Las palabras del texto normalizado («don't», «l'agent» son una sola). */
+const tokens = (text: string): string[] => normaliza(text).match(/\p{L}+(?:'\p{L}+)*/gu) ?? [];
+
 // Saludos que solo existen en un idioma: bastan solos para decidir («Hi» → inglés). Sin esto, un
 // «Hi» no llegaba al mínimo y ganaba el idioma guardado del contacto.
 const GREETINGS: Record<ReplyLanguage, ReadonlySet<string>> = {
@@ -113,9 +125,9 @@ function customerWords(text: string): string {
  * de n-gramas (franc/cld3) o preguntar a un modelo.
  */
 export function detectLanguage(text: string): ReplyLanguage | null {
-  const clean = customerWords(text).toLowerCase().replace(/[’`]/g, "'");
+  const clean = normaliza(customerWords(text));
   const scores: Record<ReplyLanguage, number> = { es: 0, en: 0, fr: 0 };
-  for (const token of clean.match(/\p{L}+(?:'\p{L}+)*/gu) ?? []) {
+  for (const token of tokens(clean)) {
     const elided = ELISION_FR.exec(token);
     if (elided && !FUNCTION_WORDS.fr.has(token)) scores.fr += 1;
     const word = elided && !FUNCTION_WORDS.fr.has(token) ? elided[1] : token;
@@ -164,18 +176,18 @@ const REQUEST_FILLER = palabras(`
   le la langue merci oui
 `);
 const MAX_REQUEST_WORDS = 8;
+/**
+ * Solos no son petición: sin tilde también son nombres y apellidos («Frances»,
+ * «Ingles», «Castellano»). Con tilde o en otro idioma sí («Francés», «English»).
+ */
+const NOMBRE_PROPIO_SUELTO: ReadonlySet<string> = new Set(['frances', 'ingles', 'castellano']);
 /** Más largo que esto ya no es una petición de idioma, es otra conversación. */
 const MAX_CONTEXT_WORDS = 40;
-
-const palabrasDe = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .match(/\p{L}+(?:'\p{L}+)*/gu) ?? [];
 
 /** El idioma si `words` es SOLO la petición (un idioma y relleno); si no, `null`. */
 function pureRequest(words: readonly string[]): ReplyLanguage | null {
   if (words.length === 0 || words.length > MAX_REQUEST_WORDS) return null;
+  if (words.length === 1 && NOMBRE_PROPIO_SUELTO.has(words[0])) return null;
   const named = new Set<ReplyLanguage>();
   for (const word of words) {
     const language = LANGUAGE_NAMES.get(word);
@@ -185,12 +197,14 @@ function pureRequest(words: readonly string[]): ReplyLanguage | null {
   return named.size === 1 ? [...named][0] : null;
 }
 
+/** Alternancia regex de palabras exactas (sin raíces abiertas: «habl…» cazaba «el vigilante habla»). */
+const formas = (lista: string): string => lista.trim().split(/\s+/).join('|');
+
 const NOMBRE = `(${[...LANGUAGE_NAMES.keys()].join('|')})`;
 const L = String.raw`(?<![\p{L}'])`;
 const R = String.raw`(?![\p{L}'])`;
 /** Hasta 4 palabras de este conjunto entre el verbo y «in/en <idioma>» («write to me in»). */
-const hueco = (tokens: string): string =>
-  String.raw`(?:\s+(?:${tokens.trim().split(/\s+/).join('|')})){0,4}`;
+const hueco = (relleno: string): string => String.raw`(?:\s+(?:${formas(relleno)})){0,4}`;
 /** `\s+(?:in|to)\s+<idioma>` o `\s+en\s+<idioma>`: el idioma de destino, capturado. */
 const destino = (preposiciones: string): string =>
   String.raw`\s+(?:${preposiciones})\s+${NOMBRE}${R}`;
@@ -204,59 +218,127 @@ const ALTERNATIVA = new RegExp(
   'u'
 );
 
-const PETICION_CON_VERBO: readonly RegExp[] = [
-  new RegExp(
-    String.raw`${L}(?:continue|carry on|go on|switch|change|answer|reply|respond|write|speak|talk|chat|guide me|help me)${R}` +
-      hueco('to me us with please from now on all the rest only just back it conversation chat') +
-      destino('in|to'),
-    'gu'
-  ),
-  // «Can you speak English?» dentro de una frase, salvo negado («I don't speak Spanish»).
-  new RegExp(
-    String.raw`(?<!(?:don't|dont|do not|doesn't|can't|cant|cannot|not)\s+)${L}(?:speak|talk)\s+${NOMBRE}${R}`,
-    'gu'
-  ),
-  new RegExp(
-    String.raw`${L}(?:escrib\p{L}*|respond\p{L}*|respónd\p{L}*|contest\p{L}*|contést\p{L}*|habl\p{L}*|háblame|sigamos|seguimos|continuemos|cambia|cambiemos|pasa|pasemos)${R}` +
-      hueco('me nos conmigo por favor mejor a partir de ahora todo siempre el resto solo') +
-      destino('en'),
-    'gu'
-  ),
-  new RegExp(
-    String.raw`${L}(?:répond\p{L}*|repond\p{L}*|écri\p{L}*|ecri\p{L}*|parl\p{L}*|continu\p{L}*|passons|passez)${R}` +
-      hueco("me nous moi s'il vous plaît plait svp stp à partir de maintenant plutôt") +
-      destino('en'),
-    'gu'
-  ),
+interface PeticionConVerbo {
+  re: RegExp;
+  /**
+   * El verbo pide el idioma solo si lo dice el cliente al bot: «Can you speak English?»,
+   * «Please speak English», pero no «The guards speak Spanish».
+   */
+  sujetoDelCliente?: boolean;
+}
+
+const PETICION_CON_VERBO: readonly PeticionConVerbo[] = [
+  {
+    re: new RegExp(
+      String.raw`${L}(?:continue|carry on|go on|switch|change|answer|reply|respond|write|speak|talk|chat|guide me|help me)${R}` +
+        hueco('to me us with please from now on all the rest only just back it conversation chat') +
+        destino('in|to'),
+      'gu'
+    ),
+  },
+  // «Can you speak English?» dentro de una frase.
+  {
+    re: new RegExp(String.raw`${L}(?:speak|talk)\s+${NOMBRE}${R}`, 'gu'),
+    sujetoDelCliente: true,
+  },
+  // Imperativo (con -me/-nos), infinitivo y «-emos»: «el vigilante habla en inglés» o
+  // «mi cliente respondió en inglés» no piden nada.
+  {
+    re: new RegExp(
+      String.raw`${L}(?:${formas(`
+        escribir escribirme escribirnos escríbeme escribeme escríbenos escribenos escríbame escribame
+        responder responderme respondernos respóndeme respondeme respóndenos respondenos respóndame
+        respondame contestar contestarme contestarnos contéstame contestame contéstanos contestanos
+        contésteme contesteme hablar hablarme hablarnos háblame hablame háblanos hablanos hábleme
+        hableme hablemos seguir sigamos seguimos continuar continuemos cambia cambiemos pasa pasemos
+      `)})${R}` +
+        hueco('me nos conmigo por favor mejor a partir de ahora todo siempre el resto solo') +
+        destino('en'),
+      'gu'
+    ),
+  },
+  {
+    re: new RegExp(
+      String.raw`${L}(?:${formas(`
+        répondre repondre répondez repondez réponds-moi reponds-moi répondez-moi repondez-moi
+        répondez-nous repondez-nous écrire ecrire écrivez ecrivez écris-moi ecris-moi écrivez-moi
+        ecrivez-moi écrivez-nous ecrivez-nous parler parlez parlons parle-moi parlez-moi parlez-nous
+        continuer continuez continuons passons passez
+      `)})${R}` +
+        hueco("me nous moi s'il vous plaît plait svp stp à partir de maintenant plutôt") +
+        destino('en'),
+      'gu'
+    ),
+  },
 ];
+
+/** Palabras que niegan lo que sigue: «Please don't answer in English», «ne me répondez pas en…». */
+const NEGADORES: ReadonlySet<string> = palabras(`
+  don't dont doesn't doesnt didn't didnt won't wont can't cant cannot never no not
+  ne pas jamais sin nunca
+`);
+/** Cuántas palabras antes del verbo se miran (negación, sujeto). */
+const VENTANA_ANTES = 4;
+/** Auxiliares de una pregunta en inglés: el sujeto es la palabra que sigue. */
+const AUXILIARES: ReadonlySet<string> = palabras('do does did can could will would');
+/** Sujetos de una petición al bot («can you…», «can we…»). */
+const SUJETO_CLIENTE: ReadonlySet<string> = palabras('you u we i');
+/** Lo que puede ir justo antes de «speak <idioma>» cuando lo pide el cliente. */
+const ANTES_DE_SPEAK: ReadonlySet<string> = palabras(
+  "you u we please pls plz just only now so then and let's lets"
+);
+
+/** Hasta 4 palabras antes de `index`, sin salir de su cláusula. */
+function palabrasAntes(normal: string, index: number): string[] {
+  const antes = normal.slice(0, index);
+  const clausula = antes.slice(Math.max(...[...',;.!?¿¡'].map((c) => antes.lastIndexOf(c))) + 1);
+  return tokens(clausula).slice(-VENTANA_ANTES);
+}
+
+const negado = (antes: readonly string[]): boolean =>
+  antes.some((w) => NEGADORES.has(w) || w.startsWith("n'"));
+
+/** «Does the app speak Spanish?», «do the guards speak Spanish»: pregunta sobre otro. */
+function sobreOtro(antes: readonly string[], sujetoDelCliente: boolean): boolean {
+  const aux = antes.findLastIndex((w) => AUXILIARES.has(w));
+  if (aux >= 0 && aux + 1 < antes.length && !SUJETO_CLIENTE.has(antes[aux + 1])) return true;
+  if (!sujetoDelCliente) return false;
+  const previa = antes.at(-1);
+  return previa !== undefined && !ANTES_DE_SPEAK.has(previa);
+}
 
 /**
  * El idioma que el cliente PIDE explícitamente, o `null` si el mensaje no lo pide.
  * Manda sobre `detectLanguage`: «English» no lleva palabras funcionales y «en
  * inglés» se leería como español. Cuenta:
  * - el mensaje que es solo la petición (un idioma y relleno, hasta 8 palabras):
- *   «English», «English please», «Guide me in English», «en español», «castellano»;
+ *   «English», «English please», «Guide me in English», «en español», «en castellano»
+ *   (un nombre suelto sin tilde que también es nombre propio, como «Frances», no);
  * - un verbo de responder o seguir la conversación + «in/en <idioma>»: «I don't speak
  *   Spanish, can we continue in English?», «please switch to English», «¿puedes
  *   escribirme en español?», «pouvez-vous répondre en français ?»;
  * - una cláusula que es solo «in/en <idioma>» con relleno: «je ne parle pas
  *   espagnol, en français svp».
- * Siempre que todo apunte a UN solo idioma. Las quejas sobre la interfaz o un
+ * Siempre que todo apunte a UN solo idioma y el verbo no vaya negado en su cláusula
+ * («Please don't answer in English», «No hablemos en inglés») ni hable de otro
+ * («Does the app speak Spanish?», «El vigilante habla en inglés»). Las quejas sobre la interfaz o un
  * fichero («The app is in Spanish», «You sent me the CSV in Spanish can I have it in
  * English», «Still comes up in. Spanish») no cuentan. Techo: verbos y patrones
  * fijos; una petición redactada de otra forma («I'd prefer English») no se ve.
  */
 export function explicitLanguageRequest(text: string): ReplyLanguage | null {
   const clean = customerWords(text);
-  const words = palabrasDe(clean);
+  const words = tokens(clean);
   const pura = pureRequest(words);
   if (pura) return pura;
   if (words.length === 0 || words.length > MAX_CONTEXT_WORDS) return null;
 
   const pedidos = new Set<ReplyLanguage>();
-  const normal = clean.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
-  for (const re of PETICION_CON_VERBO) {
+  const normal = normaliza(clean).replace(/\s+/g, ' ');
+  for (const { re, sujetoDelCliente = false } of PETICION_CON_VERBO) {
     for (const m of normal.matchAll(re)) {
+      const antes = palabrasAntes(normal, m.index);
+      if (negado(antes) || sobreOtro(antes, sujetoDelCliente)) continue;
       const language = LANGUAGE_NAMES.get(m[1]);
       if (language) pedidos.add(language);
       // «reply in English or in French»: el segundo idioma también es destino → no decide.
@@ -266,7 +348,7 @@ export function explicitLanguageRequest(text: string): ReplyLanguage | null {
     }
   }
   for (const clausula of normal.split(/[,;.!?¿¡]/)) {
-    const w = palabrasDe(clausula);
+    const w = tokens(clausula);
     if (w.includes('in') || w.includes('en')) {
       const language = pureRequest(w);
       if (language) pedidos.add(language);
@@ -276,20 +358,23 @@ export function explicitLanguageRequest(text: string): ReplyLanguage | null {
 }
 
 /**
- * Idioma en que debe ir la respuesta del bot: el que pide el último mensaje del
- * cliente («en inglés», que si no se leería como español); si no pide ninguno, el
- * idioma en que está escrito; si ese no decide, el de sus últimos 3 mensajes juntos; si tampoco, el idioma
+ * Idioma en que debe ir la respuesta del bot. De sus últimos 3 mensajes, del más
+ * reciente al más antiguo, el primero que decide: por el idioma que PIDE («en
+ * inglés», que si no se leería como español) o, si no pide ninguno, por el idioma
+ * en que está escrito. Así la petición persiste: «English» y luego «ok» sigue en
+ * inglés. Si ninguno decide solo, el de esos 3 juntos; si tampoco, el idioma
  * (base) guardado del contacto; y, en último caso, español.
  */
 export function resolveReplyLanguage(
   customerMessages: readonly string[],
   contactLanguage: string | null
 ): ReplyLanguage {
-  const last = customerMessages.at(-1);
-  const fromLast =
-    last === undefined ? null : (explicitLanguageRequest(last) ?? detectLanguage(last));
-  if (fromLast) return fromLast;
-  const fromRecent = detectLanguage(customerMessages.slice(-3).join('\n'));
+  const recent = customerMessages.slice(-3);
+  for (const message of recent.toReversed()) {
+    const language = explicitLanguageRequest(message) ?? detectLanguage(message);
+    if (language) return language;
+  }
+  const fromRecent = detectLanguage(recent.join('\n'));
   if (fromRecent) return fromRecent;
   const contact = contactLanguage ? baseLanguage(contactLanguage) : null;
   return SUPPORTED.find((l) => l === contact) ?? 'es';
