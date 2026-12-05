@@ -164,14 +164,14 @@ function billingLinks(
     const precios = anual ? plan.anual : plan.mensual;
     const { alMes, alAno } = PERIODO_COBRO[ctx.language];
     const cada = anual ? alAno : alMes;
-    const extra = importe(precios.extra, plan.moneda);
+    const extra = importe(precios.extra, plan.moneda, ctx.language);
     const incluidos = plan.checkpointsIncluidos;
     return ok(
       {
         enlace,
         plan: plan.nombre,
         periodo: args.periodo,
-        precio: `${importe(precios.base, plan.moneda)} ${cada}`,
+        precio: `${importe(precios.base, plan.moneda, ctx.language)} ${cada}`,
         moneda: plan.moneda,
         checkpointsIncluidos: plan.checkpointsIncluidos,
         checkpointExtra: segunIdioma(ctx.language, {

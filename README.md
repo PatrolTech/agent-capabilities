@@ -104,7 +104,7 @@ For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4
 
 ## Language
 
-`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a message that only asks for a language («English please», «en español», «in French») and should override it.
+`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it. `importe(value, currency, language)` formats prices for the customer's language without changing amount or currency.
 
 ## Channels
 
