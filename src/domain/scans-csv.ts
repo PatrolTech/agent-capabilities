@@ -75,7 +75,7 @@ const ESTADO: Record<Exclude<FixedTextLanguage, 'es'>, Record<string, string>> =
 
 /**
  * La validación en el idioma del fichero. En español, el texto completo con su
- * motivo. ponytail: en inglés y francés solo el estado (Verified / Pending review /
+ * motivo. NOTE: en inglés y francés solo el estado (Verified / Pending review /
  * Rejected): `validacion` y `motivosSospecha` llegan ya redactados en español desde
  * `explainScan`, sin los códigos del backend; traducir el motivo pide que el escaneo
  * traiga esos códigos (o `explainScan` en los tres idiomas).

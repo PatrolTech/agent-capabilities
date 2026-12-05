@@ -69,6 +69,13 @@ describe('checkpointQrSheet', () => {
     ]);
     expect(PNG.sync.read(png).width).toBe(QR_SHEET_WIDTH_PX);
   });
+
+  it('un código tan largo que su QR no se escanearía impreso (módulos < 3 px) lanza', () => {
+    // 1200 caracteres: QR de 109 módulos, que en la celda quedan a 2 px.
+    expect(() => checkpointQrSheet([{ code: 'A'.repeat(1200), name: 'Largo' }])).toThrow(
+      /demasiado largo.*módulos de 2 px/
+    );
+  });
 });
 
 describe('checkpointQrSheets', () => {
@@ -85,5 +92,9 @@ describe('qrSheetText', () => {
     expect(qrSheetText('Straße Œuvre')).toBe('Strasse OEuvre');
     expect(qrSheetText('東京 1')).toBe('?? 1');
     expect(qrSheetText('  a\n b ')).toBe('a b');
+  });
+
+  it('un emoji (fuera del plano básico) es un solo «?»', () => {
+    expect(qrSheetText('Puerta \u{1F6AA} 1')).toBe('Puerta ? 1');
   });
 });

@@ -1,5 +1,6 @@
 import { PNG } from 'pngjs';
 import { create } from 'qrcode';
+import { QR_ERROR_CORRECTION, QR_QUIET_ZONE_MODULES } from './qr-options.js';
 
 /**
  * Hoja imprimible con los QR de varios checkpoints, como «Descargar todo» del
@@ -27,8 +28,12 @@ const MARGEN = 60; // ~1 cm de margen de página
 const CELDA_W = Math.floor((QR_SHEET_WIDTH_PX - 2 * MARGEN) / COLUMNAS);
 const CELDA_H = Math.floor((QR_SHEET_HEIGHT_PX - 2 * MARGEN) / FILAS);
 const RELLENO = 12; // dentro de cada celda
-// Margen de 4 módulos alrededor del QR: el mínimo del estándar para que lea bien impreso.
-const ZONA_SILENCIO = 4;
+const ZONA_SILENCIO = QR_QUIET_ZONE_MODULES;
+/**
+ * Lado mínimo de un módulo: 3 px a 150 ppp son ~0,5 mm, lo menos que lee la cámara
+ * de un móvil en papel. Con menos, el QR se imprime pero no se escanea.
+ */
+const MODULO_MIN_PX = 3;
 
 const GLIFO_W = 5;
 const GLIFO_H = 8; // 7 filas + 1 para los rasgos descendentes (g, j, p, q, y)
@@ -47,7 +52,7 @@ const GRIS_CORTE = 200;
  * imprimible 0x20–0x7E: 5 columnas por carácter, bit 0 = fila de arriba; g, j, p,
  * q e y bajan a una octava fila para que no se confundan con mayúsculas.
  *
- * ponytail: sin dependencias nativas (canvas) no hay rasterizador de fuentes; esta
+ * NOTE: sin dependencias nativas (canvas) no hay rasterizador de fuentes; esta
  * fuente cubre ASCII y el latín básico quitando los diacríticos («Almacén» →
  * «Almacen», «ñ» → «n»). Otros alfabetos (cirílico, árabe, CJK…) salen como «?».
  * Si hace falta más, una fuente bitmap mayor o `@napi-rs/canvas`.
@@ -81,12 +86,15 @@ const LIGADURAS: Record<string, string> = {
 
 /** El texto en los caracteres que tiene la fuente: sin diacríticos y «?» para el resto. */
 export function qrSheetText(text: string): string {
-  return [...text.normalize('NFD').replace(/\p{M}/gu, '')]
-    .map((c) => LIGADURAS[c] ?? c)
-    .join('')
-    .replace(/\s+/g, ' ')
-    .replace(/[^\x20-\x7e]/g, '?')
-    .trim();
+  return (
+    [...text.normalize('NFD').replace(/\p{M}/gu, '')]
+      .map((c) => LIGADURAS[c] ?? c)
+      .join('')
+      .replace(/\s+/g, ' ')
+      // Con `u`: un emoji (dos unidades UTF-16) es un solo «?».
+      .replace(/[^\x20-\x7e]/gu, '?')
+      .trim()
+  );
 }
 
 /** Corta `text` en líneas de `max` caracteres por palabras; si no cabe, la última acaba en «...». */
@@ -159,12 +167,17 @@ function dibujarCelda(lienzo: Lienzo, item: QrSheetItem, indice: number): void {
   // Línea de corte gris clara para recortar cada QR.
   lienzo.marco(x0, y0, CELDA_W, CELDA_H, GRIS_CORTE);
 
-  const { modules } = create(item.code, { errorCorrectionLevel: 'M' });
+  const { modules } = create(item.code, { errorCorrectionLevel: QR_ERROR_CORRECTION });
   const lado = modules.size + 2 * ZONA_SILENCIO;
   const hueco = Math.min(CELDA_W - 2 * RELLENO, CELDA_H - 2 * RELLENO - ALTO_TEXTO);
   // Módulos de un número entero de píxeles: escalados a medias se imprimen borrosos.
   const modulo = Math.floor(hueco / lado);
-  if (modulo < 1) throw new Error(`El código de «${item.name}» es demasiado largo para la hoja`);
+  if (modulo < MODULO_MIN_PX) {
+    throw new RangeError(
+      `El código de «${item.name}» (${item.code.length} caracteres) es demasiado largo para la hoja: ` +
+        `su QR saldría con módulos de ${modulo} px y no se podría escanear impreso (mínimo ${MODULO_MIN_PX} px)`
+    );
+  }
   const qrPx = lado * modulo;
   const qrX = x0 + Math.floor((CELDA_W - qrPx) / 2);
   const qrY = y0 + RELLENO;
@@ -214,7 +227,13 @@ export function checkpointQrSheet(items: readonly QrSheetItem[]): Buffer {
   return PNG.sync.write(lienzo.png, { colorType: 0 });
 }
 
-/** Las hojas de un lote: una cada 12 QR, en el mismo orden. Sin QR, ninguna. */
+/**
+ * Las hojas de un lote: una cada 12 QR, en el mismo orden. Sin QR, ninguna.
+ *
+ * Síncrona y en memoria: cada hoja es un lienzo A4 de ~9 MB (RGBA) que se pinta y
+ * comprime en el hilo principal antes de pasar a la siguiente. Para lotes grandes,
+ * llámala fuera del camino caliente o hoja a hoja con `checkpointQrSheet`.
+ */
 export function checkpointQrSheets(items: readonly QrSheetItem[]): Buffer[] {
   const hojas: Buffer[] = [];
   for (let i = 0; i < items.length; i += QR_SHEET_CAPACITY) {
