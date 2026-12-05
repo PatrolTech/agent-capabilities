@@ -387,10 +387,6 @@ export function resolveReplyLanguage(
  */
 export type FixedTextLanguage = ReplyLanguage;
 
-export function fixedTextLanguage(language: ReplyLanguage): FixedTextLanguage {
-  return language;
-}
-
 /**
  * El texto del idioma pedido. Con un `Record` el compilador exige los tres: un
  * idioma nuevo no cae en silencio al de otro (lo que pasaba con `idioma === 'en' ? … : …`).
