@@ -79,10 +79,34 @@ describe('checkpointQrSheet', () => {
 });
 
 describe('checkpointQrSheets', () => {
-  it('una hoja cada 12 QR; sin QR, ninguna', () => {
-    expect(checkpointQrSheets(items(25))).toHaveLength(3);
-    expect(checkpointQrSheets(items(12))).toHaveLength(1);
-    expect(checkpointQrSheets([])).toEqual([]);
+  it('una hoja cada 12 QR; sin QR, ninguna', async () => {
+    expect(await checkpointQrSheets(items(25))).toHaveLength(3);
+    expect(await checkpointQrSheets(items(12))).toHaveLength(1);
+    expect(await checkpointQrSheets([])).toEqual([]);
+  });
+
+  it('cada hoja es la misma imagen que checkpointQrSheet, en escala de grises', async () => {
+    const lote = items(14);
+    const [primera, segunda] = await checkpointQrSheets(lote);
+    const igual = (a: Buffer, b: Buffer) => PNG.sync.read(a).data.equals(PNG.sync.read(b).data);
+    expect(igual(primera, checkpointQrSheet(lote.slice(0, 12)))).toBe(true);
+    expect(igual(segunda, checkpointQrSheet(lote.slice(12)))).toBe(true);
+    expect(primera[25]).toBe(0); // colorType del IHDR: 0 = escala de grises
+  });
+
+  it('no bloquea: otra tarea del event loop corre antes de que acabe el lote', async () => {
+    let otraTarea = false;
+    const hojas = checkpointQrSheets(items(36));
+    setImmediate(() => (otraTarea = true));
+    let antesDeAcabar = false;
+    await hojas.then(() => (antesDeAcabar = otraTarea));
+    expect(antesDeAcabar).toBe(true);
+  });
+
+  it('un código que no cabe rechaza la promesa', async () => {
+    await expect(checkpointQrSheets([{ code: 'A'.repeat(1200), name: 'Largo' }])).rejects.toThrow(
+      RangeError
+    );
   });
 });
 

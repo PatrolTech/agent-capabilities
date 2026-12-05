@@ -202,7 +202,8 @@ function lineas(text: string, max: number, cuantas: number): string[] {
 }
 
 class Lienzo {
-  readonly png = new PNG({ width: QR_SHEET_WIDTH_PX, height: QR_SHEET_HEIGHT_PX });
+  // Escala de grises (colorType 0) al comprimir: el PNG pesa una cuarta parte que en RGBA.
+  readonly png = new PNG({ width: QR_SHEET_WIDTH_PX, height: QR_SHEET_HEIGHT_PX, colorType: 0 });
 
   constructor() {
     this.png.data.fill(255);
@@ -299,6 +300,10 @@ function dibujarCelda(lienzo: Lienzo, item: QrSheetItem, indice: number): void {
  * bajo cada uno y una línea de corte alrededor. Para más de 12, `checkpointQrSheets`.
  */
 export function checkpointQrSheet(items: readonly QrSheetItem[]): Buffer {
+  return PNG.sync.write(pintarHoja(items).png, { colorType: 0 });
+}
+
+function pintarHoja(items: readonly QrSheetItem[]): Lienzo {
   if (items.length === 0 || items.length > QR_SHEET_CAPACITY) {
     throw new RangeError(
       `Una hoja lleva de 1 a ${QR_SHEET_CAPACITY} QR (llegaron ${items.length})`
@@ -306,21 +311,38 @@ export function checkpointQrSheet(items: readonly QrSheetItem[]): Buffer {
   }
   const lienzo = new Lienzo();
   items.forEach((item, i) => dibujarCelda(lienzo, item, i));
-  // Escala de grises: el PNG pesa una cuarta parte que en RGBA.
-  return PNG.sync.write(lienzo.png, { colorType: 0 });
+  return lienzo;
 }
+
+/** El PNG comprimido en stream: zlib trabaja fuera del hilo principal. */
+function comprimir(png: PNG): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const trozos: Buffer[] = [];
+    png
+      .pack()
+      .on('data', (trozo: Buffer) => trozos.push(trozo))
+      .on('end', () => resolve(Buffer.concat(trozos)))
+      .on('error', reject);
+  });
+}
+
+const cederElHilo = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /**
  * Las hojas de un lote: una cada 12 QR, en el mismo orden. Sin QR, ninguna.
  *
- * Síncrona y en memoria: cada hoja es un lienzo A4 de ~9 MB (RGBA) que se pinta y
- * comprime en el hilo principal antes de pasar a la siguiente. Para lotes grandes,
- * llámala fuera del camino caliente o hoja a hoja con `checkpointQrSheet`.
+ * Asíncrona: cede el event loop antes de pintar cada hoja y la comprime en stream
+ * (`PNG.pack`, con zlib fuera del hilo principal), así que un lote grande no bloquea
+ * al resto de conversaciones. Cada hoja es un lienzo A4 de ~9 MB (RGBA) que se suelta
+ * al comprimirla; las hojas se hacen de una en una. Un código que no cabe rechaza la
+ * promesa con el `RangeError` de `checkpointQrSheet`. Para una sola hoja síncrona,
+ * `checkpointQrSheet`.
  */
-export function checkpointQrSheets(items: readonly QrSheetItem[]): Buffer[] {
+export async function checkpointQrSheets(items: readonly QrSheetItem[]): Promise<Buffer[]> {
   const hojas: Buffer[] = [];
   for (let i = 0; i < items.length; i += QR_SHEET_CAPACITY) {
-    hojas.push(checkpointQrSheet(items.slice(i, i + QR_SHEET_CAPACITY)));
+    await cederElHilo();
+    hojas.push(await comprimir(pintarHoja(items.slice(i, i + QR_SHEET_CAPACITY)).png));
   }
   return hojas;
 }

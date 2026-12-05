@@ -100,7 +100,7 @@ Batch helpers (`reservarEnLote`, `liberarEnLote`, `aceptarEnLote`, `huellaDeProp
 
 `FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`. The CSV exports (file name, caption, headers and fixed values) follow `ctx.language`.
 
-For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code) instead of one image per checkpoint. It is synchronous and holds about 9 MB per sheet while drawing it.
+For a batch of new checkpoints, `await checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code, accents included for Spanish, French and Portuguese) instead of one image per checkpoint. Each `items` entry is `{ code, name }`: the `qr` field of a `create_checkpoint` result, so there is no need to parse the image caption. **Since 0.4.0 it is asynchronous** (it returned `Buffer[]` before): it yields the event loop before each sheet and compresses it as a stream, one sheet (about 9 MB while drawing) at a time. `checkpointQrSheet(items)` still draws a single sheet synchronously.
 
 ## Language
 
