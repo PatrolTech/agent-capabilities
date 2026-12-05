@@ -415,6 +415,44 @@ describe('translateBackendError', () => {
       );
     });
 
+    it('402 con un `resource` inesperado: ni el código fuente de una función ni tapar el del `code`', () => {
+      for (const resource of ['constructor', 'toString', '__proto__', 'routes', 42]) {
+        const body = { code: 'LOCATION_LIMIT_REACHED', resource, limit: 3, currentUsage: 3 };
+        const es = translateBackendError(apiError(402, body), 'es').mensajeCliente;
+        expect(es, String(resource)).toContain(
+          'Has alcanzado el límite de ubicaciones de tu plan (3).'
+        );
+        const neutro = translateBackendError(apiError(402, body), 'en', {
+          upsell: false,
+        }).mensajeCliente;
+        expect(neutro, String(resource)).toContain(
+          'The organization has reached its locations limit: 3 (3 in use).'
+        );
+      }
+      // Sin `code` de límite, un recurso desconocido es el límite genérico.
+      expect(
+        translateBackendError(apiError(402, { resource: 'constructor', limit: 3 }), 'es')
+          .mensajeCliente
+      ).toContain('Has alcanzado el límite de tu plan.');
+    });
+
+    it('402 con números raros (texto, null, negativo, decimal): no se dicen', () => {
+      for (const limit of ['5', null, -1, 2.5]) {
+        const body = {
+          code: 'CHECKPOINT_LIMIT_REACHED',
+          resource: 'checkpoints',
+          limit,
+          currentUsage: 1,
+        };
+        expect(
+          translateBackendError(apiError(402, body), 'es', { upsell: false }).mensajeCliente,
+          String(limit)
+        ).toBe(
+          'Se ha alcanzado el límite de checkpoints de la organización. No se ha hecho ningún cambio.'
+        );
+      }
+    });
+
     it('un código conocido que cae al genérico tampoco repite el mensaje del backend', () => {
       // INVALID_LOCATION_NAME con un estado que no es 400: genérico, sin el mensaje.
       const err = new PatrolTechApiError(422, '/api/locations', {

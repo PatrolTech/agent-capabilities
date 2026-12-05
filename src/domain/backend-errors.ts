@@ -302,14 +302,25 @@ const neutralTextsFor = (dashboard: string) =>
     },
   }) as const satisfies Record<FixedTextLanguage, unknown>;
 
+/** El valor de `clave` en `tabla` solo si es suyo: «constructor» o «toString» no son recursos. */
+const propio = (tabla: Readonly<Record<string, string>>, clave: string | undefined) =>
+  clave !== undefined && Object.hasOwn(tabla, clave) ? tabla[clave] : undefined;
+
+/** Un recuento del backend: entero y no negativo; otra cosa (texto, null, -1 de «sin límite») no se dice. */
+const recuento = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined;
+
 function limiteDel402(body: unknown, code: string | undefined, idioma: FixedTextLanguage): Limite {
-  const limite = field(body, 'limit');
-  const enUso = field(body, 'currentUsage');
-  const resource = text(field(body, 'resource')) ?? RECURSO_DEL_CODIGO[code ?? ''];
+  const limite = recuento(field(body, 'limit'));
+  const enUso = recuento(field(body, 'currentUsage'));
+  // Un `resource` que no se conoce no tapa el del `code`.
+  const recurso =
+    propio(RECURSO[idioma], text(field(body, 'resource'))) ??
+    propio(RECURSO[idioma], propio(RECURSO_DEL_CODIGO, code));
   return {
-    recurso: resource ? RECURSO[idioma][resource] : undefined,
-    ...(typeof limite === 'number' ? { limite } : {}),
-    ...(typeof limite === 'number' && typeof enUso === 'number' ? { enUso } : {}),
+    ...(recurso !== undefined ? { recurso } : {}),
+    ...(limite !== undefined ? { limite } : {}),
+    ...(limite !== undefined && enUso !== undefined ? { enUso } : {}),
   };
 }
 
@@ -446,8 +457,9 @@ export function translateActionError(
 }
 
 /**
- * Los `code` que se traducen aquí: su texto sale del código y nunca del mensaje del backend, también
- * cuando el estado HTTP no es el esperado y caen al genérico.
+ * Los `code` que se traducen aquí, más los de mensaje técnico en inglés (`TOKEN_EXPIRED`,
+ * `VALIDATION_ERROR`): su texto nunca sale del mensaje del backend, tampoco cuando el estado HTTP
+ * no es el esperado y caen al genérico.
  */
 const CODIGOS_CONOCIDOS: ReadonlySet<string> = new Set([
   'TOKEN_EXPIRED',
