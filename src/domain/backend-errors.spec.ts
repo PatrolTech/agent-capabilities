@@ -33,7 +33,7 @@ describe('translateBackendError', () => {
     expect(r.mensajeCliente).toMatch(/no tiene permiso/);
   });
 
-  it('402 CHECKPOINT_LIMIT_REACHED → límite del plan con el mensaje del backend y enlace a Licencia', () => {
+  it('402 CHECKPOINT_LIMIT_REACHED → límite del plan con sus números y enlace a Licencia', () => {
     const r = translateBackendError(
       apiError(402, {
         success: false,
@@ -300,7 +300,7 @@ describe('translateBackendError', () => {
       'en'
     );
     expect(r402.kind).toBe('plan_limit');
-    expect(r402.mensajeCliente).toContain("You've reached your plan's limit.");
+    expect(r402.mensajeCliente).toContain("You've reached your plan's checkpoints limit.");
     expect(r402.mensajeCliente).not.toContain('Has alcanzado');
     const r409 = translateBackendError(
       apiError(409, {
@@ -324,7 +324,9 @@ describe('translateBackendError', () => {
       apiError(402, { message: 'Has alcanzado el límite (5).', code: 'CHECKPOINT_LIMIT_REACHED' }),
       'fr'
     );
-    expect(r402.mensajeCliente).toContain('Vous avez atteint la limite de votre forfait.');
+    expect(r402.mensajeCliente).toContain(
+      'Vous avez atteint la limite de checkpoints de votre forfait.'
+    );
     expect(r402.mensajeCliente).not.toContain('Has alcanzado');
     const r409 = translateBackendError(
       apiError(409, {
@@ -341,6 +343,88 @@ describe('translateBackendError', () => {
       'accepter les politiques en vigueur'
     );
     expect(translateBackendError(new Error('x'), 'fr').mensajeCliente).toMatch(/ne répond pas/);
+  });
+
+  describe('ubicaciones: errores traducidos por `code`, nunca con el mensaje del backend', () => {
+    const nombreInvalido = () =>
+      new PatrolTechApiError(400, '/api/locations', {
+        success: false,
+        code: 'INVALID_LOCATION_NAME',
+        message: 'A location needs a name of 1 to 255 characters',
+        error: 'A location needs a name of 1 to 255 characters',
+      });
+    const limiteUbicaciones = () =>
+      new PatrolTechApiError(402, '/api/locations', {
+        success: false,
+        code: 'LOCATION_LIMIT_REACHED',
+        message: 'Has alcanzado el límite de sitios de tu plan (1).',
+        error: 'Has alcanzado el límite de sitios de tu plan (1).',
+        resource: 'locations',
+        limit: 1,
+        currentUsage: 1,
+        upsell: { plans: [] },
+      });
+
+    it('400 INVALID_LOCATION_NAME → el nombre no es válido, en es/en/fr', () => {
+      expect(translateBackendError(nombreInvalido(), 'es')).toEqual({
+        kind: 'invalid_data',
+        mensajeCliente:
+          'El nombre de la ubicación no es válido: tiene que tener entre 1 y 255 caracteres. No se ha hecho ningún cambio.',
+      });
+      expect(translateBackendError(nombreInvalido(), 'en').mensajeCliente).toBe(
+        "The location name isn't valid: it must be 1 to 255 characters long. No changes have been made."
+      );
+      expect(translateBackendError(nombreInvalido(), 'fr').mensajeCliente).toBe(
+        "Le nom du site n'est pas valide : il doit comporter entre 1 et 255 caractères. Aucune modification n'a été effectuée."
+      );
+      for (const idioma of ['es', 'en', 'fr'] as const) {
+        expect(translateBackendError(nombreInvalido(), idioma).mensajeCliente).not.toContain(
+          'A location needs'
+        );
+      }
+    });
+
+    it('402 LOCATION_LIMIT_REACHED → límite de ubicaciones con sus números, en es/en/fr', () => {
+      expect(translateBackendError(limiteUbicaciones(), 'es').mensajeCliente).toBe(
+        'Has alcanzado el límite de ubicaciones de tu plan (1). No se ha hecho ningún cambio. ' +
+          'Puedes ampliar el plan en Licencia: https://dashboard.patroltech.online/license'
+      );
+      expect(translateBackendError(limiteUbicaciones(), 'en').mensajeCliente).toBe(
+        "You've reached your plan's locations limit (1). No changes have been made. " +
+          'You can upgrade your plan in License: https://dashboard.patroltech.online/license'
+      );
+      expect(translateBackendError(limiteUbicaciones(), 'fr').mensajeCliente).toBe(
+        'Vous avez atteint la limite de sites de votre forfait (1). ' +
+          "Aucune modification n'a été effectuée. " +
+          'Vous pouvez changer de forfait dans Licence : https://dashboard.patroltech.online/license'
+      );
+      for (const idioma of ['es', 'en', 'fr'] as const) {
+        const r = translateBackendError(limiteUbicaciones(), idioma);
+        expect(r.kind).toBe('plan_limit');
+        expect(r.mensajeCliente).not.toContain('sitios de tu plan');
+      }
+    });
+
+    it('402 sin números ni recurso: el recurso sale del `code`', () => {
+      const r = translateBackendError(
+        apiError(402, { code: 'USER_LIMIT_REACHED', message: 'Límite.' }),
+        'en'
+      );
+      expect(r.mensajeCliente).toContain(
+        "You've reached your plan's managers (Editor or Admin) limit."
+      );
+    });
+
+    it('un código conocido que cae al genérico tampoco repite el mensaje del backend', () => {
+      // INVALID_LOCATION_NAME con un estado que no es 400: genérico, sin el mensaje.
+      const err = new PatrolTechApiError(422, '/api/locations', {
+        code: 'INVALID_LOCATION_NAME',
+        message: 'Nombre de ubicación no válido',
+      });
+      expect(translateBackendError(err, 'es').mensajeCliente).toBe(
+        'El panel no ha aceptado los datos. No se ha hecho ningún cambio.'
+      );
+    });
   });
 
   describe('mensajes del backend que no son para el cliente (E2E staging)', () => {
@@ -491,8 +575,12 @@ describe('translateBackendError · upsell', () => {
     expect(neutro(LIMITE_CHECKPOINTS, 'fr')).toContain(
       "L'organisation a atteint sa limite de checkpoints : 5 (5 utilisés)."
     );
-    // Sin números en el cuerpo: un límite genérico (el mensaje del backend nombra el plan).
+    // Sin números en el cuerpo: el recurso sale del `code` (el mensaje del backend nombra el plan).
     expect(neutro({ code: 'LOCATION_LIMIT_REACHED', message: 'Límite de tu plan Free.' })).toBe(
+      'Se ha alcanzado el límite de ubicaciones de la organización. No se ha hecho ningún cambio.'
+    );
+    // Ni números ni un código de límite: genérico.
+    expect(neutro({ message: 'Límite de tu plan Free.' })).toBe(
       'Se ha alcanzado un límite de uso de la organización. No se ha hecho ningún cambio.'
     );
   });

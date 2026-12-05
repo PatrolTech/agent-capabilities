@@ -59,7 +59,9 @@ describe('errores del SDK → PatrolTechApiError (mismas semánticas que el clie
     expect(err).toBeInstanceOf(PatrolTechApiError);
     expect(err).toMatchObject({ status: 402, path: '/api/checkpoints', body });
     expect(translateBackendError(err).kind).toBe('plan_limit');
-    expect(translateBackendError(err).mensajeCliente).toContain('límite de 5 checkpoints');
+    expect(translateBackendError(err).mensajeCliente).toContain(
+      'límite de checkpoints de tu plan (5)'
+    );
   });
 
   it('451 de políticas pendientes → policies_pending; 403 → forbidden; 401 → session_expired', async () => {

@@ -371,7 +371,10 @@ describe('errores de la API en ubicaciones e invitaciones', () => {
     });
     const es = translateBackendError(err, 'es');
     expect(es.kind).toBe('plan_limit');
-    expect(es.mensajeCliente).toContain('Has alcanzado el límite de usuarios de tu plan (3).');
+    // Por `code`, no con el mensaje del backend.
+    expect(es.mensajeCliente).toContain(
+      'Has alcanzado el límite de gestores (Editor o Admin) de tu plan.'
+    );
     expect(es.mensajeCliente).toContain('Viewer');
     expect(translateBackendError(err, 'en').mensajeCliente).toContain('Viewer');
     expect(translateBackendError(err, 'fr').mensajeCliente).toContain('Viewer');
