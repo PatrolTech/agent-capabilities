@@ -1,6 +1,10 @@
 import { csvBytes, fechaLocal } from './csv.js';
 import { segunIdioma, type FixedTextLanguage } from './language.js';
-import { validationBucket } from './scan-explanation.js';
+import {
+  explainScan,
+  localizeScanExplanation,
+  type ScanValidationInput,
+} from './scan-explanation.js';
 
 /**
  * Lo que el CSV necesita de un escaneo reciente. Es un subconjunto estructural
@@ -16,6 +20,8 @@ export interface ScanCsvRow {
   validacion: string;
   /** Motivos reales de la sospecha; vacío si no es sospechoso. */
   motivosSospecha: string[];
+  /** Los códigos del backend: si vienen, el texto en otro idioma se redacta desde ellos. */
+  codigos?: ScanValidationInput;
   dispositivo?: { modelo?: string; sistema?: string; bateriaPct?: number };
   distanciaGpsM?: number;
 }
@@ -58,41 +64,41 @@ const CABECERAS: Record<FixedTextLanguage, readonly string[]> = {
   ],
 };
 
-const ESTADO: Record<Exclude<FixedTextLanguage, 'es'>, Record<string, string>> = {
-  en: {
-    valido: 'Verified',
-    pendiente: 'Pending review',
-    rechazado: 'Rejected',
-    oculto: 'Hidden (data retention)',
-  },
-  fr: {
-    valido: 'Vérifié',
-    pendiente: 'En attente de vérification',
-    rechazado: 'Rejeté',
-    oculto: 'Masqué (conservation des données)',
-  },
+/** El escaneo fuera del historial del plan (`validacion` empieza por «oculto»). */
+const OCULTO: Record<FixedTextLanguage, string> = {
+  es: 'oculto por la retención de datos',
+  en: 'hidden (data retention)',
+  fr: 'masqué (conservation des données)',
 };
 
-/**
- * La validación en el idioma del fichero. En español, el texto completo con su
- * motivo. NOTE: en inglés y francés solo el estado (Verified / Pending review /
- * Rejected): `validacion` y `motivosSospecha` llegan ya redactados en español desde
- * `explainScan`, sin los códigos del backend; traducir el motivo pide que el escaneo
- * traiga esos códigos (o `explainScan` en los tres idiomas).
- */
-function validacion(texto: string, idioma: FixedTextLanguage): string {
-  if (idioma === 'es') return texto;
-  const estado = texto.startsWith('oculto') ? 'oculto' : validationBucket(texto);
-  return estado ? ESTADO[idioma][estado] : texto;
-}
+/** Lo que no se reconoce en otro idioma: ni en español ni inventado. */
+const SIN_DATO = '—';
 
-function sospecha(scan: ScanCsvRow, idioma: FixedTextLanguage): string {
-  if (!scan.fraudFlagged) return segunIdioma(idioma, { es: 'no', en: 'no', fr: 'non' });
-  return segunIdioma(idioma, {
-    es: `sí: ${scan.motivosSospecha.join('; ')}`,
-    en: 'yes',
-    fr: 'oui',
-  });
+/**
+ * La validación y la sospecha en el idioma del fichero. `validacion` y `motivosSospecha` llegan
+ * redactados en español por `explainScan`; en inglés y francés se vuelven a redactar desde sus
+ * códigos (`codigos`, o si faltan, releyendo el texto con `localizeScanExplanation`), con su motivo. Lo que no se reconoce sale como «—» en la
+ * validación y se quita de los motivos.
+ */
+function validacionYSospecha(
+  scan: ScanCsvRow,
+  idioma: FixedTextLanguage
+): { validacion: string; sospecha: string } {
+  const oculto = scan.validacion.startsWith('oculto');
+  const { validacion, motivosSospecha } = oculto
+    ? { validacion: OCULTO[idioma], motivosSospecha: [] }
+    : scan.codigos
+      ? explainScan(scan.codigos, idioma)
+      : localizeScanExplanation(scan, idioma);
+  const motivos = scan.fraudFlagged ? motivosSospecha : [];
+  const sospecha = !scan.fraudFlagged
+    ? segunIdioma(idioma, { es: 'no', en: 'no', fr: 'non' })
+    : segunIdioma(idioma, {
+        es: motivos.length > 0 ? `sí: ${motivos.join('; ')}` : 'sí',
+        en: motivos.length > 0 ? `yes: ${motivos.join('; ')}` : 'yes',
+        fr: motivos.length > 0 ? `oui : ${motivos.join(' ; ')}` : 'oui',
+      });
+  return { validacion: validacion ?? SIN_DATO, sospecha };
 }
 
 function dispositivo(scan: ScanCsvRow): string {
@@ -109,16 +115,19 @@ export function scansCsv(
   opts: { tz: string; ubicacionDe: (scan: ScanCsvRow) => string; idioma?: FixedTextLanguage }
 ): Buffer {
   const idioma = opts.idioma ?? 'es';
-  const filas = scans.map((s) => [
-    fechaLocal(s.timestamp, opts.tz),
-    s.patrollerName,
-    s.checkpointName,
-    opts.ubicacionDe(s),
-    validacion(s.validacion, idioma),
-    sospecha(s, idioma),
-    s.distanciaGpsM,
-    dispositivo(s),
-    s.dispositivo?.bateriaPct,
-  ]);
+  const filas = scans.map((s) => {
+    const { validacion, sospecha } = validacionYSospecha(s, idioma);
+    return [
+      fechaLocal(s.timestamp, opts.tz),
+      s.patrollerName,
+      s.checkpointName,
+      opts.ubicacionDe(s),
+      validacion,
+      sospecha,
+      s.distanciaGpsM,
+      dispositivo(s),
+      s.dispositivo?.bateriaPct,
+    ];
+  });
   return csvBytes(CABECERAS[idioma], filas);
 }

@@ -1,3 +1,5 @@
+import type { ScanValidationInput } from '../../domain/scan-explanation.js';
+
 /** Móvil con el que se hizo un escaneo, tal como lo informa la app. Sin los campos que no vienen. */
 export interface ScanDevice {
   modelo?: string;
@@ -17,6 +19,11 @@ export interface RecentScan {
   validacion: string;
   /** Motivos reales de la sospecha; vacío si no es sospechoso. */
   motivosSospecha: string[];
+  /**
+   * Los códigos del backend de los que salen `validacion` y `motivosSospecha`, para redactarlos en
+   * otro idioma (`explainScan`). No van al modelo; faltan en un escaneo oculto por la retención.
+   */
+  codigos?: ScanValidationInput;
   dispositivo?: ScanDevice;
   /** Distancia del móvil al punto según la regla de proximidad GPS, si se evaluó. */
   distanciaGpsM?: number;

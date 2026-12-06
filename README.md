@@ -71,7 +71,7 @@ Each entry comes with its metadata (`meta`): a stable `id` (`rounds.get_status`)
 | `logger`         | no-op          | Receives failures with their detail; the model never does.                                                                            |
 | `defaultHeaders` | none           | `() => Record<string, string>`, evaluated per request (for example `X-Request-Id`). Any `Authorization` header it returns is dropped. |
 
-API rejections surface as `PatrolTechApiError` (status, path and body). `translateBackendError(err, language, options)` turns them into a message for the user in Spanish, English or French. `callSdk(config, token, path, call)` runs any other `@patroltech/sdk-api` function the same way (per-call config, timeout, errors as `PatrolTechApiError`).
+API rejections surface as `PatrolTechApiError` (status, path and body). `translateBackendError(err, language, options)` turns them into a message for the user in Spanish, English or French, written from the error `code` (and the numbers of a plan limit), not from the backend message, which is in Spanish or technical English: only a Spanish reply to a 4xx without a known `code` repeats it, as a last resort and only when it reads as plain Spanish (an English message is never repeated; plan limits, the extra-checkpoint charge and billing failures never use it). `callSdk(config, token, path, call)` runs any other `@patroltech/sdk-api` function the same way (per-call config, timeout, errors as `PatrolTechApiError`).
 
 ## Proposals and confirmation
 
@@ -79,7 +79,7 @@ Write actions follow a propose → confirm → execute flow:
 
 1. `action.preparar(ctx, params)` resolves names to ids, checks limits and returns the parameters to store, or `{ error }` for the model.
 2. Your app stores the proposal in a `PendingActionStore` and shows `action.resumen(params, { idioma, organizacion })` to the user.
-3. When the user confirms, claim it with `claimForExecution` and run `action.ejecutar(ctx, params)` with the session of that moment.
+3. When the user confirms, claim it with `claimForExecution` and run `action.ejecutar(ctx, params)` with the session of that moment. The result is `{ texto, imagen?, qr? }`: `qr` (`{ code, name }`) comes with a checkpoint created with a QR code, ready for `checkpointQrSheets`.
 
 Batch helpers (`reservarEnLote`, `liberarEnLote`, `aceptarEnLote`, `huellaDePropuesta`, `MAX_POR_LOTE`) cap a batch at 10 proposals and drop duplicates. They protect the user from model mistakes; they are not a security barrier (the API is).
 
@@ -98,13 +98,13 @@ Batch helpers (`reservarEnLote`, `liberarEnLote`, `aceptarEnLote`, `huellaDeProp
 | `FileSink`           | Where generated files go (checkpoint QR codes, CSV exports). One per call. | You: a chat sends them, an MCP server returns them as content. |
 | `Logger`             | Traces and failures. `noopLogger` if you want none.                        | You.                                                           |
 
-`FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`. The CSV exports (file name, caption, headers and fixed values) follow `ctx.language`.
+`FileSink` goes in the call context (`ctx.files`), never in the shared dependencies: a sink shared between users would send one user's files to another. File capabilities are only offered with `buildCatalog({ gateway, offerFiles: true }, …)`. The CSV exports (file name, caption, headers, fixed values, and the validation and suspicion reasons of each scan) follow `ctx.language`; `explainScan(scan, language)` gives the scan explanation in Spanish, English or French. Each `RecentScan` carries the backend codes it was written from (`codigos`: `validationStatus`, `validationReason`, `fraudFlags`; absent on scans hidden by data retention), so other languages are written from them; `localizeScanExplanation` (which re-reads the Spanish text) remains only for rows without codes. `codigos` is not sent to the model.
 
-For a batch of new checkpoints, `checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code) instead of one image per checkpoint. It is synchronous and holds about 9 MB per sheet while drawing it.
+For a batch of new checkpoints, `await checkpointQrSheets(items)` returns printable A4 PNG sheets (12 QR codes each, with the name and code under every code, accents included for Spanish, French and Portuguese) instead of one image per checkpoint. Each `items` entry is `{ code, name }`: the `qr` field of a `create_checkpoint` result, so there is no need to parse the image caption. **Since 0.4.0 it is asynchronous** (it returned `Buffer[]` before): it yields the event loop before each sheet and compresses it as a stream, one sheet (about 9 MB while drawing) at a time. `checkpointQrSheet(items)` still draws a single sheet synchronously.
 
 ## Language
 
-`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), and should override it; negated requests («Please don't answer in English») and remarks about someone else («Does the app speak Spanish?») do not count, and a request in one of the last 3 messages still applies when the newer ones decide nothing («English», then «ok»). `formatMoney(value, currency, language)` formats prices for the customer's language without changing amount or currency (an unknown currency comes out as `<value> <currency>`).
+`resolveReplyLanguage(customerMessages, contactLanguage)` picks the reply language (es, en or fr) from what the customer writes; `explicitLanguageRequest(text)` recognises a request for a language, alone («English please», «en español») or in context («I don't speak Spanish, can we continue in English?»), including the customer's own preference («I'd prefer French», «Prefiero que me escribas en inglés», «Je préfère en anglais»), and should override it; negated requests («Please don't answer in English»), remarks about someone else («Does the app speak Spanish?») and preferences for something described with a language («We prefer Spanish speaking guards») do not count, and a request in one of the last 3 messages still applies when the newer ones decide nothing («English», then «ok»). Fixed texts take that `ReplyLanguage` directly: `fixedTextLanguage`, which returned its argument unchanged, was removed in 0.4.0 (replace `fixedTextLanguage(x)` with `x`). `formatMoney(value, currency, language)` formats prices for the customer's language without changing amount or currency (an unknown currency comes out as `<value> <currency>`).
 
 ## Channels
 

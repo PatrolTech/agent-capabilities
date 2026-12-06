@@ -1,4 +1,4 @@
-import type { FixedTextLanguage } from './language.js';
+import { detectLanguage, type FixedTextLanguage } from './language.js';
 import { formatMoney } from './money.js';
 import { resolveUrls, type PatrolTechUrls, type TextPolicyOptions } from './urls.js';
 
@@ -39,10 +39,9 @@ export interface BackendFailure {
   mensajeCliente: string;
 }
 
-/**
- * Textos al cliente por idioma. `m` es el mensaje del backend (si trae uno) y `precio` el del extra.
- * `dashboard` y `license` son el panel y su página Licencia a los que se deriva al cliente.
- */
+/** Largo máximo del nombre de una ubicación en el backend (`LOCATION_NAME_MAX_LENGTH`). */
+const NOMBRE_UBICACION_MAX = 255;
+
 /** «al mes»/«al año» de un precio, en el idioma del cliente (errores de cupo y enlace de pago). */
 export const PERIODO_COBRO: Record<FixedTextLanguage, { alMes: string; alAno: string }> = {
   es: { alMes: 'al mes', alAno: 'al año' },
@@ -50,6 +49,12 @@ export const PERIODO_COBRO: Record<FixedTextLanguage, { alMes: string; alAno: st
   fr: { alMes: 'par mois', alAno: 'par an' },
 };
 
+/**
+ * Textos al cliente por idioma, por `code` y nunca con el mensaje del backend (que va en español o
+ * en inglés técnico), salvo el de un 4xx sin código conocido en español (`invalid_data`).
+ * `precio` es el del extra; `dashboard` y `license` son el panel y su página Licencia a los que
+ * se deriva al cliente.
+ */
 const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
   ({
     es: {
@@ -58,7 +63,10 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       session_expired_tail: 'Vuelve a pedírmelo.',
       forbidden: 'Tu usuario no tiene permiso para hacer esto en esa organización o ubicación.',
       forbidden_tail: 'Puede hacerlo un administrador de tu cuenta.',
-      plan_limit: (m?: string) => m ?? 'Has alcanzado el límite de tu plan.',
+      plan_limit: (l: Limite) =>
+        l.recurso
+          ? `Has alcanzado el límite de ${l.recurso} de tu plan${l.limite !== undefined ? ` (${l.limite})` : ''}.`
+          : 'Has alcanzado el límite de tu plan.',
       plan_limit_tail: `Puedes ampliar el plan en Licencia: ${license}`,
       plan_limit_users_tail: `Puedes invitarla como Viewer (solo ver), que no ocupa plaza de gestor, o ampliar el plan en Licencia: ${license}`,
       extra_checkpoint: (precio?: string) =>
@@ -74,6 +82,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         'Esa ruta no tiene checkpoints y una ruta sin checkpoints no se puede activar.',
       route_without_checkpoints_tail: 'Añádele checkpoints primero y luego actívala.',
+      invalid_location_name: `El nombre de la ubicación no es válido: tiene que tener entre 1 y ${NOMBRE_UBICACION_MAX} caracteres.`,
       policies_pending: `Antes de hacer cambios tienes que aceptar las políticas vigentes: entra en el panel (${dashboard}) y acéptalas.`,
       account_suspended: (motivo?: string) => {
         const porque =
@@ -99,8 +108,10 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       session_expired_tail: 'Please ask me again.',
       forbidden: "Your user doesn't have permission to do this in that organization or location.",
       forbidden_tail: 'An administrator of your account can do it.',
-      // El mensaje del backend va en español: en inglés se usa el genérico.
-      plan_limit: () => "You've reached your plan's limit.",
+      plan_limit: (l: Limite) =>
+        l.recurso
+          ? `You've reached your plan's ${l.recurso} limit${l.limite !== undefined ? ` (${l.limite})` : ''}.`
+          : "You've reached your plan's limit.",
       plan_limit_tail: `You can upgrade your plan in License: ${license}`,
       plan_limit_users_tail: `You can invite them as a Viewer (view only), which doesn't use a manager seat, or upgrade your plan in License: ${license}`,
       extra_checkpoint: (precio?: string) =>
@@ -116,6 +127,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         "That route has no checkpoints, and a route without checkpoints can't be activated.",
       route_without_checkpoints_tail: 'Add checkpoints to it first, then activate it.',
+      invalid_location_name: `The location name isn't valid: it must be 1 to ${NOMBRE_UBICACION_MAX} characters long.`,
       policies_pending: `Before making changes you need to accept the current policies: log in to the dashboard (${dashboard}) and accept them.`,
       account_suspended: (motivo?: string) => {
         const porque =
@@ -143,8 +155,10 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       forbidden:
         "Votre utilisateur n'a pas l'autorisation de faire cela dans cette organisation ou ce site.",
       forbidden_tail: 'Un administrateur de votre compte peut le faire.',
-      // Igual que en inglés: el mensaje del backend va en español y se usa el genérico.
-      plan_limit: () => 'Vous avez atteint la limite de votre forfait.',
+      plan_limit: (l: Limite) =>
+        l.recurso
+          ? `Vous avez atteint la limite de ${l.recurso} de votre forfait${l.limite !== undefined ? ` (${l.limite})` : ''}.`
+          : 'Vous avez atteint la limite de votre forfait.',
       plan_limit_tail: `Vous pouvez changer de forfait dans Licence : ${license}`,
       plan_limit_users_tail: `Vous pouvez inviter cette personne en tant que Viewer (lecture seule), qui n'occupe pas de place de gestionnaire, ou changer de forfait dans Licence : ${license}`,
       extra_checkpoint: (precio?: string) =>
@@ -160,6 +174,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         "Ce parcours n'a pas de checkpoints, et un parcours sans checkpoints ne peut pas être activé.",
       route_without_checkpoints_tail: "Ajoutez-y d'abord des checkpoints, puis activez-le.",
+      invalid_location_name: `Le nom du site n'est pas valide : il doit comporter entre 1 et ${NOMBRE_UBICACION_MAX} caractères.`,
       policies_pending: `Avant de faire des modifications, vous devez accepter les politiques en vigueur : connectez-vous au tableau de bord (${dashboard}) et acceptez-les.`,
       account_suspended: (motivo?: string) => {
         const porque =
@@ -194,12 +209,23 @@ const RECURSO: Record<FixedTextLanguage, Record<string, string>> = {
   },
 };
 
-/** El límite del 402 tal como lo trae el backend (`limit`, `currentUsage`, `resource`). */
+/**
+ * El límite del 402 tal como lo trae el backend (`limit`, `currentUsage`, `resource`); el recurso,
+ * si el cuerpo no lo dice, sale del `code`. Lo que falta queda sin decir.
+ */
 interface Limite {
-  limite: number;
+  /** El recurso ya en el idioma del cliente. */
+  recurso?: string;
+  limite?: number;
   enUso?: number;
-  recurso: string;
 }
+
+/** El recurso de cada `code` de límite (`LimitCode` del backend). */
+const RECURSO_DEL_CODIGO: Record<string, string> = {
+  CHECKPOINT_LIMIT_REACHED: 'checkpoints',
+  LOCATION_LIMIT_REACHED: 'locations',
+  USER_LIMIT_REACHED: 'users',
+};
 
 /**
  * Los textos que cambian con `upsell: false` (MCP): los límites con sus números,
@@ -209,10 +235,12 @@ interface Limite {
 const neutralTextsFor = (dashboard: string) =>
   ({
     es: {
-      plan_limit: (l?: Limite) =>
-        l
-          ? `Se ha alcanzado el límite de ${l.recurso} de la organización: ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} en uso)` : ''}.`
-          : 'Se ha alcanzado un límite de uso de la organización.',
+      plan_limit: (l: Limite) =>
+        !l.recurso
+          ? 'Se ha alcanzado un límite de uso de la organización.'
+          : l.limite === undefined
+            ? `Se ha alcanzado el límite de ${l.recurso} de la organización.`
+            : `Se ha alcanzado el límite de ${l.recurso} de la organización: ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} en uso)` : ''}.`,
       plan_limit_users_tail:
         'Puedes invitarla como Viewer (solo ver), que no ocupa plaza de gestor.',
       extra_checkpoint: (precio?: string) =>
@@ -229,10 +257,12 @@ const neutralTextsFor = (dashboard: string) =>
       account_suspended_tail: `Un administrador puede reactivarla desde el panel: ${dashboard}.`,
     },
     en: {
-      plan_limit: (l?: Limite) =>
-        l
-          ? `The organization has reached its ${l.recurso} limit: ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} in use)` : ''}.`
-          : 'The organization has reached a usage limit.',
+      plan_limit: (l: Limite) =>
+        !l.recurso
+          ? 'The organization has reached a usage limit.'
+          : l.limite === undefined
+            ? `The organization has reached its ${l.recurso} limit.`
+            : `The organization has reached its ${l.recurso} limit: ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} in use)` : ''}.`,
       plan_limit_users_tail:
         "You can invite them as a Viewer (view only), which doesn't use a manager seat.",
       extra_checkpoint: (precio?: string) =>
@@ -249,10 +279,12 @@ const neutralTextsFor = (dashboard: string) =>
       account_suspended_tail: `An administrator can reactivate it from the dashboard: ${dashboard}.`,
     },
     fr: {
-      plan_limit: (l?: Limite) =>
-        l
-          ? `L'organisation a atteint sa limite de ${l.recurso} : ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} utilisés)` : ''}.`
-          : "L'organisation a atteint une limite d'utilisation.",
+      plan_limit: (l: Limite) =>
+        !l.recurso
+          ? "L'organisation a atteint une limite d'utilisation."
+          : l.limite === undefined
+            ? `L'organisation a atteint sa limite de ${l.recurso}.`
+            : `L'organisation a atteint sa limite de ${l.recurso} : ${l.limite}${l.enUso !== undefined ? ` (${l.enUso} utilisés)` : ''}.`,
       plan_limit_users_tail:
         "Vous pouvez inviter cette personne en tant que Viewer (lecture seule), qui n'occupe pas de place de gestionnaire.",
       extra_checkpoint: (precio?: string) =>
@@ -270,15 +302,25 @@ const neutralTextsFor = (dashboard: string) =>
     },
   }) as const satisfies Record<FixedTextLanguage, unknown>;
 
-function limiteDel402(body: unknown, idioma: FixedTextLanguage): Limite | undefined {
-  const limite = field(body, 'limit');
-  if (typeof limite !== 'number') return undefined;
-  const enUso = field(body, 'currentUsage');
-  const resource = text(field(body, 'resource')) ?? 'checkpoints';
+/** El valor de `clave` en `tabla` solo si es suyo: «constructor» o «toString» no son recursos. */
+const propio = (tabla: Readonly<Record<string, string>>, clave: string | undefined) =>
+  clave !== undefined && Object.hasOwn(tabla, clave) ? tabla[clave] : undefined;
+
+/** Un recuento del backend: entero y no negativo; otra cosa (texto, null, -1 de «sin límite») no se dice. */
+const recuento = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined;
+
+function limiteDel402(body: unknown, code: string | undefined, idioma: FixedTextLanguage): Limite {
+  const limite = recuento(field(body, 'limit'));
+  const enUso = recuento(field(body, 'currentUsage'));
+  // Un `resource` que no se conoce no tapa el del `code`.
+  const recurso =
+    propio(RECURSO[idioma], text(field(body, 'resource'))) ??
+    propio(RECURSO[idioma], propio(RECURSO_DEL_CODIGO, code));
   return {
-    limite,
-    enUso: typeof enUso === 'number' ? enUso : undefined,
-    recurso: RECURSO[idioma][resource] ?? RECURSO[idioma].checkpoints,
+    ...(recurso !== undefined ? { recurso } : {}),
+    ...(limite !== undefined ? { limite } : {}),
+    ...(limite !== undefined && enUso !== undefined ? { enUso } : {}),
   };
 }
 
@@ -290,7 +332,7 @@ export interface TranslateErrorOptions extends TextPolicyOptions {
 
 /**
  * Traduce un fallo al llamar al backend a lo que se le dice al cliente, en su
- * idioma (`es`, `en` o `fr`, ver `fixedTextLanguage`). Acepta cualquier cosa
+ * idioma (`es`, `en` o `fr`), por el `code` del rechazo. Acepta cualquier cosa
  * capturada: lo que no es un `PatrolTechApiError` (timeout, red) es `unavailable`.
  * `opts.urls` son los enlaces a los que se deriva al cliente (por defecto, los de producción) y
  * `opts.upsell: false` quita el plan y la Licencia de los límites (402, 409 de extra, 423) y
@@ -327,13 +369,14 @@ export function translateBackendError(
   if (status === 402) {
     // Sin asientos de gestor (invitar a un Editor o Admin): un Viewer no ocupa plaza.
     const deGestores = code === 'USER_LIMIT_REACHED';
+    // Por `code` y con los números del cuerpo: el `message` del backend va en español y nombra el plan.
+    const limite = limiteDel402(err.body, code, idioma);
     if (neutral) {
-      const limite = neutral.plan_limit(limiteDel402(err.body, idioma));
       const tail = deGestores ? [neutral.plan_limit_users_tail] : [];
-      return say('plan_limit', limite, sinCambios, ...tail);
+      return say('plan_limit', neutral.plan_limit(limite), sinCambios, ...tail);
     }
     const tail = deGestores ? t.plan_limit_users_tail : t.plan_limit_tail;
-    return say('plan_limit', t.plan_limit(message), sinCambios, tail);
+    return say('plan_limit', t.plan_limit(limite), sinCambios, tail);
   }
   if (status === 409 && code === 'EXTRA_CHECKPOINT_CONFIRMATION_REQUIRED') {
     // Nunca se confirma el cobro desde el bot (`confirmExtraBilling`): se deriva al panel.
@@ -368,6 +411,9 @@ export function translateBackendError(
       t.route_without_checkpoints_tail
     );
   }
+  // Crear o renombrar una ubicación con un nombre vacío o demasiado largo (el mensaje del backend va en inglés).
+  if (status === 400 && code === 'INVALID_LOCATION_NAME')
+    return say('invalid_data', t.invalid_location_name, sinCambios);
   if (status === 423 && code === 'ORGANIZATION_SUSPENDED') {
     if (neutral) {
       const conPago = reason === 'unpaid' || reason === 'over_plan_limit';
@@ -385,10 +431,18 @@ export function translateBackendError(
   if (status === 451) return say('policies_pending', t.policies_pending, sinCambios);
   // 404: se borró (desde el panel o en otra conversación) entre proponer y confirmar.
   if (status === 404) return say('not_found', t.not_found, sinCambios);
-  // El mensaje del backend solo se repite en español y si se entiende: en inglés y francés (va en
-  // español o es técnico) y los internos («unique_user_role_scope already exists») van con el genérico.
+  // Último recurso: el mensaje del backend solo se repite en español, si se lee como español (el
+  // backend lo da cada vez más en inglés), si se entiende y si el `code` no es uno que se traduce
+  // (esos nunca llevan el mensaje). En inglés y francés y los internos («unique_user_role_scope
+  // already exists») van con el genérico.
   const legible =
-    idioma === 'es' && message && !MENSAJE_TECNICO_RE.test(message) ? message : undefined;
+    idioma === 'es' &&
+    message &&
+    detectLanguage(message) === 'es' &&
+    !MENSAJE_TECNICO_RE.test(message) &&
+    !codigoConocido(code)
+      ? message
+      : undefined;
   if (status >= 400 && status < 500)
     return say('invalid_data', t.invalid_data(legible), sinCambios);
   return unavailable();
@@ -406,6 +460,29 @@ export function translateActionError(
 ): BackendFailure {
   return translateBackendError(err, language, { urls, upsell: false });
 }
+
+/**
+ * Los `code` que se traducen aquí, más los de mensaje técnico en inglés (`TOKEN_EXPIRED`,
+ * `VALIDATION_ERROR`): su texto nunca sale del mensaje del backend, tampoco cuando el estado HTTP
+ * no es el esperado y caen al genérico.
+ */
+const CODIGOS_CONOCIDOS: ReadonlySet<string> = new Set([
+  'TOKEN_EXPIRED',
+  'VALIDATION_ERROR',
+  'CHECKPOINT_LIMIT_REACHED',
+  'LOCATION_LIMIT_REACHED',
+  'USER_LIMIT_REACHED',
+  'EXTRA_CHECKPOINT_CONFIRMATION_REQUIRED',
+  'VERIFICATION_CODE_TAKEN',
+  'CHECKPOINT_ARCHIVED',
+  'CHECKPOINT_NOT_IN_ROUTE_LOCATION',
+  'ROUTE_HAS_NO_CHECKPOINTS',
+  'INVALID_LOCATION_NAME',
+  'ORGANIZATION_SUSPENDED',
+]);
+
+const codigoConocido = (code: string | undefined): boolean =>
+  code !== undefined && CODIGOS_CONOCIDOS.has(code);
 
 /** Mensajes del backend que no son para el cliente: restricciones de la BD, validación genérica, inglés técnico. */
 const MENSAJE_TECNICO_RE =

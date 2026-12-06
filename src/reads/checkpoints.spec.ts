@@ -30,6 +30,22 @@ describe('consultar_ultimos_scans — filtros', () => {
     expect(gateway.scanOpts.at(-1)?.dateFrom).toBeDefined();
   });
 
+  it('los códigos del backend no van al modelo: solo `validacion` y `motivosSospecha`', async () => {
+    const { run, gateway } = readHarness();
+    gateway.scans = gateway.scans.map((s) => ({
+      ...s,
+      codigos: { validationStatus: 'verified', validationReason: null, fraudFlags: null },
+    }));
+
+    const out = await run('consultar_ultimos_scans', {});
+
+    expect(out.ok).toBe(true);
+    for (const escaneo of out.data as unknown as object[]) {
+      expect(escaneo).not.toHaveProperty('codigos');
+      expect(escaneo).toHaveProperty('validacion');
+    }
+  });
+
   it('sin filtros no resuelve nada ni manda ids', async () => {
     const { run, gateway } = readHarness();
 

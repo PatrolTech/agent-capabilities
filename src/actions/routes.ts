@@ -19,7 +19,14 @@ import {
   HORAS_LOCALES,
   RUTA,
 } from './support/schedule.js';
-import { avisoRutaVacia, elegir, INTERNO, maybeApplied, ubicacionPara } from './support/shared.js';
+import {
+  avisoRutaVacia,
+  elegir,
+  INTERNO,
+  maybeApplied,
+  NOMBRE_LITERAL,
+  ubicacionPara,
+} from './support/shared.js';
 import { turnoDe } from './support/turno.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
@@ -29,7 +36,7 @@ import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.
  */
 
 const createRouteParams = {
-  nombre: z.string().trim().min(1).describe('Nombre de la ruta'),
+  nombre: z.string().trim().min(1).describe(`Nombre de la ruta. ${NOMBRE_LITERAL}`),
   ubicacion: z
     .string()
     .optional()

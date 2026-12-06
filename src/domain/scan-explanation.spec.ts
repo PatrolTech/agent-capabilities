@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { explainScan } from './scan-explanation.js';
+import { explainScan, localizeScanExplanation } from './scan-explanation.js';
 
 describe('explainScan', () => {
   it('verified = válido (sin prometer que cuente en la ronda)', () => {
@@ -160,5 +160,138 @@ describe('explainScan', () => {
       fraudFlags: { flagged: true },
     });
     expect(sinDetalle.motivosSospecha).toEqual(['marcado como sospechoso sin motivo detallado']);
+  });
+});
+
+describe('explainScan en inglés y francés', () => {
+  const escaneo = {
+    validationStatus: 'rejected',
+    validationReason: 'cmac_mismatch',
+    fraudFlags: {
+      flagged: true,
+      gpsProximity: { status: 'fail', distanceMeters: 40.2 },
+    },
+  };
+
+  it('traduce estado, motivo y reglas con su distancia', () => {
+    expect(explainScan(escaneo, 'en')).toEqual({
+      validacion:
+        'rejected: verification failed (reason: invalid anti-cloning signature (the tag may have been cloned))',
+      motivosSospecha: [
+        "the phone's GPS was farther from the checkpoint than the configured maximum distance (medium severity) (the phone was 40 m from the saved checkpoint)",
+      ],
+    });
+    expect(explainScan(escaneo, 'fr').validacion).toBe(
+      "rejeté : la vérification a échoué (motif : signature anticlonage invalide (l'étiquette a peut-être été clonée))"
+    );
+  });
+
+  it('los tres idiomas tienen los mismos estados, motivos y reglas', () => {
+    const motivos = [
+      'checkpoint_not_found',
+      'out_of_radius',
+      'malformed_picc',
+      'invalid_key',
+      'physical_uid_required',
+    ];
+    for (const idioma of ['en', 'fr'] as const) {
+      for (const validationReason of motivos) {
+        const { validacion } = explainScan(
+          { validationStatus: 'rejected', validationReason, fraudFlags: null },
+          idioma
+        );
+        expect(validacion, `${idioma} ${validationReason}`).not.toContain(validationReason);
+      }
+    }
+  });
+});
+
+describe('localizeScanExplanation', () => {
+  const casos = [
+    { validationStatus: 'verified', validationReason: null, fraudFlags: null },
+    {
+      validationStatus: 'pending_review',
+      validationReason: 'missing_verification_payload',
+      fraudFlags: null,
+    },
+    {
+      validationStatus: 'rejected',
+      validationReason: 'uid_mismatch',
+      fraudFlags: {
+        flagged: true,
+        gpsProximity: { status: 'fail', distanceMeters: 812, accuracyMeters: 10 },
+        undergroundMode: { status: 'fail' },
+        patrollerLocationMismatch: { status: 'fail' },
+      },
+    },
+    { validationStatus: null, validationReason: null, fraudFlags: { flagged: true } },
+  ];
+
+  it.each(['en', 'fr'] as const)(
+    'del texto en español a %s, igual que explainScan en ese idioma',
+    (idioma) => {
+      for (const caso of casos) {
+        expect(localizeScanExplanation(explainScan(caso), idioma)).toEqual(
+          explainScan(caso, idioma)
+        );
+      }
+    }
+  );
+
+  it('en español no cambia nada', () => {
+    const es = explainScan(casos[2]);
+    expect(localizeScanExplanation(es, 'es')).toEqual(es);
+  });
+
+  it('un estado que no reconoce da null y un motivo libre se pierde: nada sale en español', () => {
+    expect(
+      localizeScanExplanation({ validacion: 'texto libre', motivosSospecha: [] }, 'en').validacion
+    ).toBeNull();
+    expect(
+      localizeScanExplanation(
+        {
+          validacion: 'rechazado: la verificación falló (motivo: algo nuevo)',
+          motivosSospecha: [],
+        },
+        'en'
+      ).validacion
+    ).toBe('rejected: verification failed');
+  });
+
+  it('una sola palabra en minúscula no es un código: no sale en español', () => {
+    const en = localizeScanExplanation(
+      {
+        validacion: 'rechazado (motivo: duplicado)',
+        motivosSospecha: ['duplicado'],
+      },
+      'en'
+    );
+    expect(en.validacion).toBeNull();
+    expect(en.motivosSospecha).toEqual(['flagged as suspicious with no detailed reason']);
+    expect(
+      localizeScanExplanation(
+        { validacion: 'rechazado: la verificación falló (motivo: duplicado)', motivosSospecha: [] },
+        'fr'
+      ).validacion
+    ).toBe('rejeté : la vérification a échoué');
+  });
+
+  it('un texto largo que casi parece un código se descarta en milisegundos (sin backtracking)', () => {
+    const inicio = performance.now();
+    for (const texto of ['A'.repeat(40) + '!', 'a_'.repeat(5000) + '!', 'aB'.repeat(5000)]) {
+      const en = localizeScanExplanation({ validacion: texto, motivosSospecha: [texto] }, 'en');
+      expect(en.validacion).toBeNull();
+      expect(en.motivosSospecha).toEqual(['flagged as suspicious with no detailed reason']);
+    }
+    expect(performance.now() - inicio).toBeLessThan(100);
+  });
+
+  it('un código desconocido (snake_case o camelCase) se conserva tal cual', () => {
+    const en = localizeScanExplanation(
+      { validacion: 'new_status (motivo: new_reason)', motivosSospecha: ['newRule'] },
+      'en'
+    );
+    expect(en.validacion).toBe('new_status (reason: new_reason)');
+    expect(en.motivosSospecha).toEqual(['newRule']);
   });
 });

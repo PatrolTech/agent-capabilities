@@ -23,7 +23,7 @@ export interface ActionTexts {
 
 /**
  * Textos fijos del motor de acciones (no los escribe el modelo). En español,
- * inglés y francés; el idioma lo decide `fixedTextLanguage`. `urls` son los
+ * inglés y francés: el idioma de la respuesta (`ReplyLanguage`). `urls` son los
  * enlaces que citan (los mismos que se dan a `actionCatalog`; por defecto, los de producción).
  */
 export function actionTexts(

@@ -3,7 +3,6 @@ import {
   baseLanguage,
   detectLanguage,
   explicitLanguageRequest,
-  fixedTextLanguage,
   resolveReplyLanguage,
 } from './language.js';
 
@@ -301,6 +300,64 @@ describe('explicitLanguageRequest', () => {
     }
   });
 
+  it('reconoce la preferencia dicha por el cliente («prefiero…», «I prefer…», «je préfère…»)', () => {
+    const casos: [string, string][] = [
+      ['Prefiero que me escribas en inglés', 'en'],
+      ['¿Puedes escribirme en inglés?', 'en'],
+      ['prefiero el francés', 'fr'],
+      ['Preferiría que me hables en español, por favor', 'es'],
+      ["I'd prefer French", 'fr'],
+      ['I would prefer English please', 'en'],
+      ['I prefer to talk in Spanish', 'es'],
+      ['we prefer English', 'en'],
+      ['Je préfère en anglais', 'en'],
+      ["je préfère l'espagnol", 'es'],
+      ['Je préférerais que vous me répondiez en français', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
+  it('no regresión: negadas, terceros y preferencias de otro no son petición', () => {
+    for (const text of [
+      'no me escribas en inglés',
+      'Prefiero que no me escribas en inglés',
+      'no prefiero inglés',
+      'mi jefe habla inglés',
+      'mi jefe prefiere inglés',
+      'My boss prefers English',
+      'He would prefer French',
+      "I don't prefer English",
+      'il préfère en anglais',
+      'Je ne préfère pas en anglais',
+      'Frances',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('una preferencia por algo descrito con un idioma no es petición (el idioma cierra la cláusula)', () => {
+    for (const text of [
+      'We prefer Spanish speaking guards for the night shift',
+      'I prefer the Spanish version of the app, how do I change it?',
+      'I would prefer English reports',
+      'prefiero el inglés para la app',
+      'Prefiero el francés que vino ayer',
+      "Je préfère l'anglais pour les rapports",
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+    // El idioma al final, con cortesía detrás o seguido de otra cláusula, sí lo es.
+    const casos: [string, string][] = [
+      ["I'd prefer English if possible", 'en'],
+      ['I would prefer English, thanks', 'en'],
+      ['I prefer English please.', 'en'],
+      ['Prefiero el español, aunque el informe lo quiero así', 'es'],
+      ['prefiero inglés por favor', 'en'],
+      ['je préfère le français svp', 'fr'],
+    ];
+    for (const [text, idioma] of casos) expect(explicitLanguageRequest(text), text).toBe(idioma);
+  });
+
   it('un nombre de idioma suelto sin tilde que también es nombre propio no es petición', () => {
     for (const text of ['Frances', 'Ingles', 'Castellano']) {
       expect(explicitLanguageRequest(text), text).toBeNull();
@@ -382,10 +439,33 @@ describe('resolveReplyLanguage', () => {
   });
 });
 
-describe('fixedTextLanguage', () => {
-  it('los textos fijos existen en los tres idiomas de respuesta: el francés ya no cae al inglés', () => {
-    expect(fixedTextLanguage('es')).toBe('es');
-    expect(fixedTextLanguage('en')).toBe('en');
-    expect(fixedTextLanguage('fr')).toBe('fr');
+describe('explicitLanguageRequest con idiomas no soportados (pt, it)', () => {
+  // ReplyLanguage solo admite es/en/fr: pedir portugués o italiano no decide nada, y
+  // tampoco se lee como otra petición (el «in» de «in italiano» no es inglés).
+  it('pedir portugués o italiano devuelve null', () => {
+    for (const text of [
+      'em português',
+      'Em português, por favor',
+      'Pode responder em português?',
+      'Fale comigo em português',
+      'in italiano',
+      'In italiano per favore',
+      'Puoi rispondere in italiano?',
+      'Parla in italiano',
+      'Can you reply in Portuguese?',
+      'Please answer in Italian',
+      'en portugués',
+      'Háblame en italiano',
+      'Répondez en italien',
+      'en portugais svp',
+    ]) {
+      expect(explicitLanguageRequest(text), text).toBeNull();
+    }
+  });
+
+  it('y no se cuela el otro idioma de la frase', () => {
+    expect(explicitLanguageRequest('Não falo espanhol, em português por favor')).toBeNull();
+    expect(explicitLanguageRequest('Non parlo inglese, in italiano per favore')).toBeNull();
+    expect(explicitLanguageRequest('Reply in Portuguese or English')).toBeNull();
   });
 });

@@ -257,6 +257,15 @@ describe('SdkPatrolTechGateway', () => {
           motivosSospecha: [
             'el GPS del móvil estaba más lejos del punto que la distancia máxima configurada (severidad media)',
           ],
+          codigos: {
+            validationStatus: 'pending_review',
+            validationReason: 'untyped_scan_on_protected_checkpoint',
+            fraudFlags: {
+              flagged: true,
+              gpsProximity: { status: 'fail', distance: 90 },
+              undergroundMode: { status: 'pass' },
+            },
+          },
         },
         {
           timestamp: '2026-07-29T07:00:00Z',
@@ -265,6 +274,11 @@ describe('SdkPatrolTechGateway', () => {
           fraudFlagged: false,
           validacion: 'válido: es un escaneo auténtico de un punto real',
           motivosSospecha: [],
+          codigos: {
+            validationStatus: 'verified',
+            validationReason: null,
+            fraudFlags: { flagged: false },
+          },
         },
         {
           timestamp: '2026-07-29T06:00:00Z',

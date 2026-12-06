@@ -110,6 +110,13 @@ describe('SdkPatrolTechGateway — lecturas básicas', () => {
     expect(items[1]).not.toHaveProperty('dispositivo');
     expect(items[1]).not.toHaveProperty('distanciaGpsM');
     expect(items[1].validacion).toContain('el UID de la etiqueta no coincide');
+    // Los códigos del backend, para redactar en otro idioma sin releer el texto en español.
+    expect(items[1].codigos).toEqual({
+      validationStatus: 'rejected',
+      validationReason: 'uid_mismatch',
+      fraudFlags: null,
+    });
+    expect(items[0].codigos?.fraudFlags).toMatchObject({ gpsProximity: { status: 'fail' } });
   });
 
   // Forma real de la API: /api/locations devuelve `data` como array plano,

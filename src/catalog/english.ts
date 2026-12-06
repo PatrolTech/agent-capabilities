@@ -169,6 +169,10 @@ const OUTPUT_VALUES: Readonly<Partial<Record<string, Readonly<Partial<Record<str
   };
 
 const OMIT_IF_UNCHANGED = 'Omit it if it does not change.';
+/** `NOMBRE_LITERAL` en inglés: los nombres que escribe el usuario se copian tal cual. */
+const LITERAL_NAME =
+  'Copy it exactly as the user wrote it, letter by letter: do not translate, shorten, fix the case or accents, or "clean" it. ' +
+  'If it looks improvable (all caps, generic numbering...), ask them first whether they want it another way; never change it on your own.';
 const DATE_FROM = 'Start date of the range, YYYY-MM-DD (never words like "yesterday").';
 const DATE_TO = 'End date of the range (inclusive), YYYY-MM-DD.';
 const PERIOD =
@@ -240,8 +244,7 @@ const DESCRIPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> =
       'true: only who is inside now (entries without an exit in the last 24 h; older ones come apart, as exits not recorded).',
   },
   'checkpoints.propose_create': {
-    nombre:
-      'Checkpoint name: short, describing the place, in normal case, e.g. "Main entrance". No generic prefixes such as "Checkpoint 1" and no numbering; if the user gives it that way, propose the clean version (they see it in the summary). If they insist on their format, keep it.',
+    nombre: `Checkpoint name, e.g. "Main entrance" or "Checkpoint 2 (MODULE 2,3, CAFETERIA)". ${LITERAL_NAME}`,
     ubicacion: 'Location where to create it. Ask for it only if there are several.',
     metodo:
       'qr (default: printed and stuck on the spot) or manual_code (the guard types the code; when it cannot be printed).',
@@ -252,7 +255,7 @@ const DESCRIPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     activar: 'true = start receiving it on that channel; false = stop receiving it.',
   },
   'routes.propose_create': {
-    nombre: 'Route name.',
+    nombre: `Route name. ${LITERAL_NAME}`,
     ubicacion: 'Location of the route. Ask for it only if there are several.',
     checkpoints: 'Names of the checkpoints of the route, in the order they are walked.',
     orden_estricto: 'true = they must be scanned in that order. Default: no.',
@@ -288,18 +291,18 @@ const DESCRIPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   },
   'patrollers.propose_rename': {
     vigilante: 'Current name of the guard.',
-    nombre: `New name. ${OMIT_IF_UNCHANGED}`,
+    nombre: `New name. ${OMIT_IF_UNCHANGED} ${LITERAL_NAME}`,
     telefono: `New phone number of the guard. ${OMIT_IF_UNCHANGED}`,
   },
   'checkpoints.propose_edit': {
     checkpoint: 'Current name of the checkpoint.',
     ubicacion: 'Location of the checkpoint, if several share that name. Omit it otherwise.',
-    nombre: `New name. ${OMIT_IF_UNCHANGED}`,
+    nombre: `New name. ${OMIT_IF_UNCHANGED} ${LITERAL_NAME}`,
     descripcion: `New description. ${OMIT_IF_UNCHANGED}`,
   },
   'locations.propose_edit': {
     ubicacion: 'Current name of the location. Ask for it only if there are several.',
-    nombre: `New name. ${OMIT_IF_UNCHANGED}`,
+    nombre: `New name. ${OMIT_IF_UNCHANGED} ${LITERAL_NAME}`,
     direccion: `New address. ${OMIT_IF_UNCHANGED} It cannot be left empty.`,
   },
 };

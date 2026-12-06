@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { checkpointQrImage } from '../domain/qr-image.js';
 import { segunIdioma } from '../domain/language.js';
-import type { CreatedCheckpoint } from '../gateway/index.js';
+import type { CheckpointMethod, CreatedCheckpoint } from '../gateway/index.js';
 import {
   INTERNO,
   maybeApplied,
+  NOMBRE_LITERAL,
   resolverCheckpoint,
   sinPlazaDeCheckpoint,
   ubicacionPara,
@@ -29,10 +30,7 @@ const createCheckpointParams = {
     .trim()
     .min(1)
     .describe(
-      'Nombre del checkpoint: corto, que describa el lugar y en formato normal, p. ej. «Entrada principal» o «Módulo 2, 3 y cafetería». ' +
-        'No todo en mayúsculas, sin prefijos genéricos como «Checkpoint 1» o «Punto 3» ni numeración. Si el cliente lo da así ' +
-        '(«Checkpoint 2 (MODULO 2,3, CAFETERIA)»), propón la versión limpia: la verá en el resumen y puede cancelar y pedir otro. ' +
-        'Si insiste en su formato, respétalo.'
+      `Nombre del checkpoint, p. ej. «Entrada principal» o «Checkpoint 2 (MODULO 2,3, CAFETERIA)». ${NOMBRE_LITERAL}`
     ),
   ubicacion: z
     .string()
@@ -48,10 +46,14 @@ const createCheckpointParams = {
 
 export function createCheckpoint(env: ActionEnv): ActionDefinition {
   const { gateway, urls } = env;
-  /** El alta que respondió con error pero sí se hizo: mismo nombre exacto, en esa ubicación y de hace nada. */
+  /**
+   * El alta que respondió con error pero sí se hizo: mismo nombre exacto, en esa ubicación, de hace
+   * nada y con el método pedido (uno de código manual con ese nombre no es el QR que se pidió).
+   */
   async function findJustCreated(
     locationId: string,
     nombre: string,
+    metodo: CheckpointMethod,
     token: string
   ): Promise<CreatedCheckpoint | undefined> {
     const candidatos = await gateway.findCheckpointsByName(locationId, nombre, token);
@@ -59,6 +61,7 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
     return candidatos.find(
       (c) =>
         c.name.trim() === nombre.trim() &&
+        (c.metodo === null || c.metodo === metodo) &&
         c.creadoEn !== null &&
         now - Date.parse(c.creadoEn) <= CHECKPOINT_RECOVERY_WINDOW_MS
     );
@@ -71,7 +74,8 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
       'Prepara el alta de un checkpoint (punto de control) en una ubicación de la organización, con QR o con código manual. ' +
       'NO lo crea: le envía al cliente un resumen con un botón para confirmarlo, y solo cuando confirma se crea y le llega el QR. ' +
       'Úsala cuando el cliente quiera crear o añadir un checkpoint. Pregunta solo lo que falte: el nombre y, si tiene varias ' +
-      'ubicaciones, en cuál. Método: QR por defecto; código manual si no puede imprimir. El código lo genera el panel: no lo pidas.',
+      'ubicaciones, en cuál. El nombre va literal, como lo escribió el cliente. Método: QR por defecto; código manual si no puede imprimir. ' +
+      'El código lo genera el panel: no lo pidas.',
     params: createCheckpointParams,
     rolMinimo: 'EDITOR',
     async preparar(ctx, p) {
@@ -121,7 +125,9 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
       } catch (err) {
         // Un timeout o un 5xx no dice si se creó: se busca antes de contestar «no se ha hecho nada».
         const recovered = maybeApplied(err)
-          ? await findJustCreated(p.ubicacion_id, p.nombre, ctx.token).catch(() => undefined)
+          ? await findJustCreated(p.ubicacion_id, p.nombre, metodo, ctx.token).catch(
+              () => undefined
+            )
           : undefined;
         if (!recovered) throw err;
         cp = recovered;
@@ -153,9 +159,11 @@ export function createCheckpoint(env: ActionEnv): ActionDefinition {
       });
       if (!codigo) return { texto: `${t.creado}\n\n${t.sinCodigo}` };
       if (metodo === 'manual_code') return { texto: `${t.creado}\n\n${t.manual}` };
+      const qr = { code: codigo, name: cp.name };
       return {
         texto: `${t.creado} ${t.codigo}\n\n${t.qr}`,
-        imagen: await checkpointQrImage({ code: codigo, name: cp.name }),
+        imagen: await checkpointQrImage(qr),
+        qr,
       };
     },
   });
@@ -179,7 +187,7 @@ const editCheckpointParams = {
     .min(1)
     .max(255)
     .optional()
-    .describe('Nombre nuevo. OMÍTELO si no cambia.'),
+    .describe(`Nombre nuevo. OMÍTELO si no cambia. ${NOMBRE_LITERAL}`),
   descripcion: z
     .string()
     .trim()

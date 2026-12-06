@@ -44,14 +44,16 @@ function toRecentScan(s: ScanListItem): RecentScan {
   }
   const dispositivo = scanDevice(s.deviceInfo);
   const gps = s.fraudFlags?.gpsProximity;
+  const codigos = {
+    validationStatus: s.validationStatus ?? null,
+    validationReason: s.validationReason ?? null,
+    fraudFlags: s.fraudFlags ?? null,
+  };
   return {
     ...base,
     fraudFlagged: s.fraudFlags?.flagged === true,
-    ...explainScan({
-      validationStatus: s.validationStatus ?? null,
-      validationReason: s.validationReason ?? null,
-      fraudFlags: s.fraudFlags ?? null,
-    }),
+    ...explainScan(codigos),
+    codigos,
     ...(dispositivo ? { dispositivo } : {}),
     ...(typeof gps?.distanceMeters === 'number'
       ? { distanciaGpsM: Math.round(gps.distanceMeters) }
