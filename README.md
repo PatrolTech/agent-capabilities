@@ -50,6 +50,7 @@ const ctx: CapabilityContext = {
   tz: 'Europe/Madrid',
   country: 'ES',
   language: 'en',
+  // clientName: 'MopaCheck-Bot', // optional: brand of a new location (X-Client-Name); defaults to the organization's
 };
 
 const status = reads.find(({ meta }) => meta.id === 'rounds.get_status');
@@ -108,7 +109,7 @@ For a batch of new checkpoints, `await checkpointQrSheets(items)` returns printa
 
 ## Channels
 
-- **`mcp`**: operational reads and the writes the PatrolTech API allows to agents. Destructive or sensitive actions (deleting a time window or a location, archiving or moving a checkpoint, anti-fraud settings, changing or removing a user's access), actions that give access to someone else (inviting a user, creating a guard) and billing links are not offered. Texts never mention plans or upgrades (`upsell: false`).
+- **`mcp`**: operational reads and the writes the PatrolTech API allows to agents. Destructive or sensitive actions (deleting a time window or a location, creating a location, archiving or moving a checkpoint, anti-fraud settings, changing or removing a user's access), actions that give access to someone else (inviting a user, creating a guard) and billing links are not offered. Texts never mention plans or upgrades (`upsell: false`).
 - **`bot`**: everything, for a first-party assistant where the user talks to PatrolTech directly.
 
 Every catalog entry declares its channels; the tests check that no `mcp` capability calls an operation that grants access and that its writes are exactly the ones the API allows to agents.
@@ -120,6 +121,13 @@ Names of routes, checkpoints, locations and guards, incident texts and user name
 ## Testing
 
 `@patroltech/agent-capabilities/testing` exports `FakePatrolTechGateway` (in-memory, with fictitious data), `RecordingFileSink` and helpers to build read contexts.
+
+## Upgrading to 0.5.0
+
+- It depends on `@patroltech/sdk-api` 3.x. If your app also calls the SDK, move it to 3.x too, so that only one copy is installed. See the [3.0.0 release](https://github.com/PatrolTech/sdk-api/releases/tag/v3.0.0) for the types that change.
+- New action `create_location` (`locations.propose_create`), only in the `bot` channel: the API refuses it to agent sessions. It needs an organization admin. `ctx.clientName` (`PatrolTech-…` or `MopaCheck-…`) overrides the organization's brand; leave it out to keep that one. If you also send `X-Client-Name` as a default header, spell it exactly like that so that it is replaced.
+- `PatrolTechGateway` has a new method, `createLocation`. If you implement the port yourself, add it; `SdkPatrolTechGateway` and `FakePatrolTechGateway` already have it.
+- `delete_location` no longer says that scanned checkpoints are deleted: the API refuses to delete a location with history (409 `LOCATION_HAS_HISTORY`). That error and `LAST_LOCATION` now have their own texts, with the new kind `location_not_deletable`.
 
 ## Contract checks
 

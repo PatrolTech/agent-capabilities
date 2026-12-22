@@ -42,9 +42,10 @@ beforeEach(() => {
   ];
 });
 
-/** Los cuatro `preparar` que anticipan un límite, con lo que cada uno pide. */
+/** Los cinco `preparar` que anticipan un límite, con lo que cada uno pide. */
 const LIMITES: [string, Record<string, unknown>][] = [
   ['create_checkpoint', { nombre: 'Entrada', metodo: 'qr', ubicacion: 'Sede Central' }],
+  ['create_location', { nombre: 'Nave 3' }],
   ['archive_checkpoint', { checkpoint: 'garaje', archivar: false }],
   ['invite_user', { nombre: 'Eva', email: 'eva@acme.test', rol: 'EDITOR' }],
   ['change_user_role', { usuario: 'Luis', rol: 'EDITOR' }],
@@ -66,6 +67,9 @@ describe('upsell: true (por defecto, el bot): los textos de siempre', () => {
     create_checkpoint:
       'Ha llegado al límite de checkpoints de su plan Free (7 de 7). No lo propongas: ' +
       `explícale que puede mejorar el plan en Licencia (${LICENCIA}) o, si su plan lo permite, añadir el checkpoint extra desde el panel.`,
+    create_location:
+      'Ha llegado al límite de ubicaciones de su plan Free (2 de 2). No la propongas: ' +
+      `explícale que puede mejorar el plan en Licencia (${LICENCIA}).`,
     archive_checkpoint:
       'Ha llegado al límite de checkpoints de su plan Free (7 de 7) y desarchivar cuenta como crear uno. ' +
       `No lo propongas: explícale que puede mejorar el plan en Licencia (${LICENCIA}), archivar otro antes o, si su plan lo permite, desarchivarlo desde el panel con el cargo extra.`,
@@ -95,8 +99,9 @@ describe('upsell: false (MCP): el límite con sus números, sin plan ni Licencia
     const error = await errorDe(actionCatalog({ gateway: pt, upsell: false }), n, p);
     expect(error).not.toMatch(PLAN_RE);
     expect(error).not.toContain('/license');
-    expect(error).toMatch(n.includes('user') ? /\(3 de 3\)/ : /\(7 de 7\)/);
-    expect(error).toContain('No lo propongas');
+    const uso = n.includes('user') ? '(3 de 3)' : n === 'create_location' ? '(2 de 2)' : '(7 de 7)';
+    expect(error).toContain(uso);
+    expect(error).toMatch(/No l[oa] propongas/);
   });
 
   it('buildCatalog(mcp) va sin upsell aunque las dependencias digan `upsell: true`', async () => {

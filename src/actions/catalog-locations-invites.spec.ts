@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { z } from 'zod';
 import { actionCatalog } from './index.js';
 import type { ActionContext, ActionDefinition, ActionPrepareContext } from './types.js';
 import { BOT_ACTIONS } from './names.js';
@@ -73,6 +74,139 @@ describe('catálogo: ubicaciones e invitaciones', () => {
     ]);
     expect(BOT_ACTIONS).toEqual(
       expect.arrayContaining(['edit_location', 'delete_location', 'invite_user'])
+    );
+  });
+});
+
+describe('create_location', () => {
+  const conCupo = (usadas: number, limite: number | null) => {
+    pt.planUsage = {
+      ...pt.planUsage,
+      uso: { ...pt.planUsage.uso!, ubicaciones: { usadas, limite } },
+    };
+  };
+  beforeEach(() => conCupo(2, 5));
+
+  it('exige ADMIN de organización, como el backend', () => {
+    expect(action('create_location')).toMatchObject({
+      tool: 'proponer_crear_ubicacion',
+      rolMinimo: 'ADMIN',
+      rolDeOrganizacion: true,
+    });
+  });
+
+  it('preparar: el nombre va literal y la dirección es opcional', async () => {
+    expect(await prepared('create_location', { nombre: 'NAVE 3 (polígono)' })).toEqual({
+      nombre: 'NAVE 3 (polígono)',
+    });
+    expect(
+      await prepared('create_location', { nombre: 'Nave 4', direccion: 'Calle Nueva 7' })
+    ).toEqual({ nombre: 'Nave 4', direccion: 'Calle Nueva 7' });
+  });
+
+  it('los parámetros rechazan un nombre vacío o de más de 255 caracteres', () => {
+    const schema = z.object(action('create_location').params);
+    expect(schema.safeParse({ nombre: '   ' }).success).toBe(false);
+    expect(schema.safeParse({ nombre: 'x'.repeat(256) }).success).toBe(false);
+    expect(schema.safeParse({ nombre: 'x'.repeat(255) }).success).toBe(true);
+  });
+
+  it('preparar: no propone una ubicación que se llama como otra', async () => {
+    expect(await prepError('create_location', { nombre: ' sede  CENTRAL ' })).toContain(
+      'Ya hay una ubicación que se llama «Sede Central»'
+    );
+  });
+
+  it('preparar: en el límite del plan no la propone; sin límite, sí', async () => {
+    conCupo(2, 2);
+    const error = await prepError('create_location', { nombre: 'Nave 3' });
+    expect(error).toContain('límite de ubicaciones de su plan Free (2 de 2)');
+    expect(error).toContain('/license');
+    conCupo(50, null);
+    expect(await prepared('create_location', { nombre: 'Nave 3' })).toEqual({ nombre: 'Nave 3' });
+  });
+
+  it('dos propuestas con el mismo nombre en un lote son la misma, aunque cambie la dirección', () => {
+    const { huella } = action('create_location');
+    expect(huella!({ nombre: 'Nave 3', direccion: 'A' })).toBe(huella!({ nombre: ' nave  3' }));
+    expect(huella!({ nombre: 'Nave 3' })).not.toBe(huella!({ nombre: 'Nave 4' }));
+  });
+
+  it('ejecutar: la crea en la organización de la sesión y con la marca del canal', async () => {
+    const r = await action('create_location').ejecutar(
+      { ...execCtx(), clientName: 'MopaCheck-Bot' },
+      { nombre: 'Nave 3', direccion: 'Calle Nueva 7' }
+    );
+    await action('create_location').ejecutar(execCtx(), { nombre: 'Nave 4' });
+    expect(pt.writes).toEqual([
+      {
+        op: 'createLocation',
+        input: {
+          organizationId: 'org-1',
+          name: 'Nave 3',
+          address: 'Calle Nueva 7',
+          clientName: 'MopaCheck-Bot',
+        },
+        token: 'jwt',
+      },
+      { op: 'createLocation', input: { organizationId: 'org-1', name: 'Nave 4' }, token: 'jwt' },
+    ]);
+    expect(r.texto).toBe(
+      '✅ Ubicación «Nave 3» creada en Empresa Demo. Ya puedes añadirle checkpoints.'
+    );
+  });
+
+  it.each([
+    ['un 503', new PatrolTechApiError(503, '/api/locations', null)],
+    ['un timeout', new Error('timeout')],
+  ])(
+    'ejecutar: tras %s, si la ubicación ya está en la lista, da el alta por hecha',
+    async (_n, err) => {
+      pt.writeErrors = [err];
+      // No estaba al confirmar y aparece tras el error.
+      vi.spyOn(pt, 'listLocations').mockResolvedValueOnce(pt.locations);
+      pt.locations = [...pt.locations, { id: 'loc-3', name: 'Nave 3' }];
+      const r = await action('create_location').ejecutar(execCtx('en'), { nombre: 'Nave 3' });
+      // El backend crea la ubicación antes de asignar a los vigilantes: eso último no consta.
+      expect(r.texto).toBe(
+        '✅ Location «Nave 3» created in Empresa Demo. Check in the dashboard that your guards are assigned to it.'
+      );
+    }
+  );
+
+  it('ejecutar: si entre proponer y confirmar alguien creó otra con ese nombre, no la duplica', async () => {
+    await expect(
+      action('create_location').ejecutar(execCtx(), { nombre: 'sede central' })
+    ).rejects.toThrow(
+      'No se ha hecho ningún cambio: ya hay una ubicación que se llama «Sede Central».'
+    );
+    expect(pt.writes).toEqual([]);
+  });
+
+  it('ejecutar: un error dudoso sin la ubicación en la lista, o un rechazo, sale tal cual', async () => {
+    const dudoso = new PatrolTechApiError(503, '/api/locations', null);
+    const rechazo = new PatrolTechApiError(402, '/api/locations', {
+      code: 'LOCATION_LIMIT_REACHED',
+      limit: 2,
+    });
+    pt.writeErrors = [dudoso, rechazo];
+    const crear = (nombre: string) => action('create_location').ejecutar(execCtx(), { nombre });
+    await expect(crear('Nave 3')).rejects.toBe(dudoso);
+    // Aunque aparezca una con ese nombre: un 4xx dice seguro que no se creó.
+    vi.spyOn(pt, 'listLocations').mockResolvedValueOnce([]);
+    await expect(crear('Sede Central')).rejects.toBe(rechazo);
+  });
+
+  it('resumen es/en/fr: con la dirección si la hay, y avisa de los vigilantes', () => {
+    const d = action('create_location');
+    expect(d.resumen({ nombre: 'Nave 3', direccion: 'Calle Nueva 7' }, es)).toBe(
+      'Crear la ubicación «Nave 3» (Calle Nueva 7) en Empresa Demo. Todos los vigilantes de la organización quedarán asignados a ella.'
+    );
+    expect(d.resumen({ nombre: 'Nave 3' }, en)).toBe(
+      'Create the location «Nave 3» in Empresa Demo. All the guards of the organization will be assigned to it.'
+    );
+    expect(d.resumen({ nombre: 'Nave 3' }, fr)).toBe(
+      "Créer le site «Nave 3» dans Empresa Demo. Tous les agents de l'organisation y seront affectés."
     );
   });
 });
@@ -212,7 +346,7 @@ describe('delete_location', () => {
       { op: 'deleteLocation', input: { id: 'loc-central' }, token: 'jwt' },
     ]);
     expect(r.texto).toBe(
-      '✅ Ubicación «Sede Central» borrada de Empresa Demo, junto con 3 checkpoints y 1 ruta. Los escaneos se conservan.'
+      '✅ Ubicación «Sede Central» borrada de Empresa Demo, junto con 3 checkpoints y 1 ruta.'
     );
   });
 
@@ -221,10 +355,17 @@ describe('delete_location', () => {
     const d = action('delete_location');
     expect(d.resumen(p, es)).toBe(
       'Borrar la ubicación «Sede Central» de Empresa Demo.\n' +
-        '⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (3, TAMBIÉN LOS YA ESCANEADOS), SUS RUTAS (1) Y SUS RONDAS, SU CONTROL DE ACCESO Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Los escaneos se conservan.'
+        '⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (3), SUS RUTAS (1), SU CONTROL DE ACCESO Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Si ya tiene escaneos o rondas, no se borrará nada: habrá que archivarla desde el panel.'
     );
     expect(d.resumen(p, en)).toContain('CANNOT BE UNDONE');
     expect(d.resumen(p, fr)).toContain('IRRÉVERSIBLE');
+  });
+
+  it('no promete borrar una ubicación con historial: la API lo rechaza', () => {
+    const d = action('delete_location');
+    expect(d.descripcion).toContain('no deja borrarla');
+    expect(d.resumen({ ubicacion: 'X' }, en)).toContain('nothing will be deleted');
+    expect(d.resumen({ ubicacion: 'X' }, fr)).toContain('rien ne sera supprimé');
   });
 
   it('la descripción propone archivar los checkpoints si solo quiere que dejen de contar', () => {
@@ -364,6 +505,20 @@ describe('invite_user', () => {
 });
 
 describe('errores de la API en ubicaciones e invitaciones', () => {
+  it('crear una ubicación: 402 del límite y 400 del nombre, en el idioma de la conversación', () => {
+    const limite = new PatrolTechApiError(402, '/api/locations', {
+      code: 'LOCATION_LIMIT_REACHED',
+      limit: 2,
+      currentUsage: 2,
+    });
+    const nombre = new PatrolTechApiError(400, '/api/locations', { code: 'INVALID_LOCATION_NAME' });
+    expect(translateBackendError(limite, 'es').mensajeCliente).toContain('límite de ubicaciones');
+    expect(translateBackendError(limite, 'en').mensajeCliente).toContain('locations limit (2)');
+    expect(translateBackendError(limite, 'fr').mensajeCliente).toContain('limite de sites');
+    expect(translateBackendError(nombre, 'en').mensajeCliente).toContain('location name');
+    expect(translateBackendError(nombre, 'fr').mensajeCliente).toContain('nom du site');
+  });
+
   it('402 USER_LIMIT_REACHED: límite de gestores, y que un Viewer no ocupa plaza', () => {
     const err = new PatrolTechApiError(402, '/api/organizations/users', {
       code: 'USER_LIMIT_REACHED',

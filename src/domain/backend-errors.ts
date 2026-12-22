@@ -27,6 +27,7 @@ export type BackendErrorKind =
   | 'checkpoint_archived'
   | 'checkpoint_other_location'
   | 'route_without_checkpoints'
+  | 'location_not_deletable'
   | 'account_suspended'
   | 'invalid_data'
   | 'not_found'
@@ -82,6 +83,9 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         'Esa ruta no tiene checkpoints y una ruta sin checkpoints no se puede activar.',
       route_without_checkpoints_tail: 'Añádele checkpoints primero y luego actívala.',
+      location_has_history: 'Esa ubicación ya tiene escaneos o rondas y no se puede borrar.',
+      location_has_history_tail: 'Puedes archivarla desde el panel: conserva su historial.',
+      last_location: 'Es la única ubicación activa de la organización y no se puede borrar.',
       invalid_location_name: `El nombre de la ubicación no es válido: tiene que tener entre 1 y ${NOMBRE_UBICACION_MAX} caracteres.`,
       policies_pending: `Antes de hacer cambios tienes que aceptar las políticas vigentes: entra en el panel (${dashboard}) y acéptalas.`,
       account_suspended: (motivo?: string) => {
@@ -127,6 +131,9 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         "That route has no checkpoints, and a route without checkpoints can't be activated.",
       route_without_checkpoints_tail: 'Add checkpoints to it first, then activate it.',
+      location_has_history: "That location already has scans or rounds and can't be deleted.",
+      location_has_history_tail: 'You can archive it from the dashboard: it keeps its history.',
+      last_location: "It is the organization's only active location and can't be deleted.",
       invalid_location_name: `The location name isn't valid: it must be 1 to ${NOMBRE_UBICACION_MAX} characters long.`,
       policies_pending: `Before making changes you need to accept the current policies: log in to the dashboard (${dashboard}) and accept them.`,
       account_suspended: (motivo?: string) => {
@@ -174,6 +181,10 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       route_without_checkpoints:
         "Ce parcours n'a pas de checkpoints, et un parcours sans checkpoints ne peut pas être activé.",
       route_without_checkpoints_tail: "Ajoutez-y d'abord des checkpoints, puis activez-le.",
+      location_has_history: 'Ce site a déjà des scans ou des rondes et ne peut pas être supprimé.',
+      location_has_history_tail:
+        "Vous pouvez l'archiver depuis le tableau de bord : il conserve son historique.",
+      last_location: "C'est le seul site actif de l'organisation et il ne peut pas être supprimé.",
       invalid_location_name: `Le nom du site n'est pas valide : il doit comporter entre 1 et ${NOMBRE_UBICACION_MAX} caractères.`,
       policies_pending: `Avant de faire des modifications, vous devez accepter les politiques en vigueur : connectez-vous au tableau de bord (${dashboard}) et acceptez-les.`,
       account_suspended: (motivo?: string) => {
@@ -414,6 +425,16 @@ export function translateBackendError(
   // Crear o renombrar una ubicación con un nombre vacío o demasiado largo (el mensaje del backend va en inglés).
   if (status === 400 && code === 'INVALID_LOCATION_NAME')
     return say('invalid_data', t.invalid_location_name, sinCambios);
+  // Borrar una ubicación con historial, o la última activa: el backend lo rechaza antes de tocar nada.
+  if (status === 409 && code === 'LOCATION_HAS_HISTORY')
+    return say(
+      'location_not_deletable',
+      t.location_has_history,
+      sinCambios,
+      t.location_has_history_tail
+    );
+  if (status === 409 && code === 'LAST_LOCATION')
+    return say('location_not_deletable', t.last_location, sinCambios);
   if (status === 423 && code === 'ORGANIZATION_SUSPENDED') {
     if (neutral) {
       const conPago = reason === 'unpaid' || reason === 'over_plan_limit';
@@ -478,6 +499,8 @@ const CODIGOS_CONOCIDOS: ReadonlySet<string> = new Set([
   'CHECKPOINT_NOT_IN_ROUTE_LOCATION',
   'ROUTE_HAS_NO_CHECKPOINTS',
   'INVALID_LOCATION_NAME',
+  'LOCATION_HAS_HISTORY',
+  'LAST_LOCATION',
   'ORGANIZATION_SUSPENDED',
 ]);
 

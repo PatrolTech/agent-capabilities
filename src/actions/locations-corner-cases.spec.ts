@@ -219,7 +219,7 @@ describe('delete_location: cuentas', () => {
       { ubicacion: 'Sucursal Norte', ubicacion_id: 'loc-norte', checkpoints: 1, rutas: 0 }
     );
     expect(r.texto).toBe(
-      '✅ Location «Sucursal Norte» deleted from Empresa Demo, along with 1 checkpoint and 0 routes. Scans are kept.'
+      '✅ Location «Sucursal Norte» deleted from Empresa Demo, along with 1 checkpoint and 0 routes.'
     );
   });
 });

@@ -4,7 +4,7 @@ import { editCheckpointAntifraud, moveCheckpoint } from './checkpoint-geo.js';
 import { archiveCheckpoint } from './checkpoint-archive.js';
 import { createCheckpoint, editCheckpoint } from './checkpoints.js';
 import { incidentUpdate } from './incidents.js';
-import { deleteLocation, editLocation } from './locations.js';
+import { createLocation, deleteLocation, editLocation } from './locations.js';
 import { withOrganizationGuard } from './guard.js';
 import { createPatroller, editPatroller } from './patrollers.js';
 import { addTimeWindow, deleteTimeWindow } from './route-schedules.js';
@@ -36,7 +36,7 @@ export {
 } from './support/texts.js';
 
 /**
- * El catálogo de las 19 acciones de escritura, en el orden de `BOT_ACTIONS`. El
+ * El catálogo de las 20 acciones de escritura, en el orden de `BOT_ACTIONS`. El
  * motor de cada consumidor (tools `proponer_*`, confirmación, ejecución única)
  * es el mismo para todas; cuáles se ofrecen lo deciden sus flags
  * (`isActionEnabled`) y el rol del usuario (`roleAllows`). Todas van con
@@ -62,7 +62,8 @@ export function actionCatalog(deps: ActionDeps): ActionDefinition[] {
     // Antifraude y posición.
     editCheckpointAntifraud(env),
     moveCheckpoint(env),
-    // Editar y borrar ubicación, invitar al panel.
+    // Crear, editar y borrar ubicación, invitar al panel.
+    createLocation(env),
     editLocation(env),
     deleteLocation(env),
     inviteUser(env),

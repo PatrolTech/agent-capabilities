@@ -32,6 +32,7 @@ import type {
   NewOrgUser,
   InviteResult,
   LocationRef,
+  NewLocation,
   PlanUsage,
   PaidPlan,
   CheckoutLinkInput,
@@ -240,6 +241,8 @@ export interface PatrolTechGateway {
   ): Promise<AccessLogEntry[]>;
 
   // Ubicaciones y usuarios del panel.
+  /** `POST /api/locations` (solo ADMIN de la organización; 402 `LOCATION_LIMIT_REACHED`, 400 `INVALID_LOCATION_NAME`). */
+  createLocation(input: NewLocation, token: string): Promise<void>;
   /** `PUT /api/locations/:id` SOLO con nombre y/o dirección: el backend no filtra el body. */
   updateLocation(
     input: { id: string; name?: string; address?: string },

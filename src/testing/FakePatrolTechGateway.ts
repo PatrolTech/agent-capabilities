@@ -16,6 +16,7 @@ import type {
   PatrollerRanking,
   ScanQuery,
   LocationRef,
+  NewLocation,
   PatrollerRef,
   RouteRef,
   CheckpointRef,
@@ -896,6 +897,10 @@ export class FakePatrolTechGateway implements PatrolTechGateway {
 
   /** Lo que devuelve `inviteUser` (cuenta nueva con el correo enviado, por defecto). */
   inviteResult: InviteResult = { cuentaNueva: true, emailEnviado: true };
+
+  async createLocation(input: NewLocation, token: string): Promise<void> {
+    this.write('createLocation', input, token);
+  }
 
   async updateLocation(
     input: { id: string; name?: string; address?: string },
