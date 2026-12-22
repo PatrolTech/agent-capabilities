@@ -127,6 +127,7 @@ Names of routes, checkpoints, locations and guards, incident texts and user name
 - It depends on `@patroltech/sdk-api` 3.x. If your app also calls the SDK, move it to 3.x too, so that only one copy is installed. See the [3.0.0 release](https://github.com/PatrolTech/sdk-api/releases/tag/v3.0.0) for the types that change.
 - New action `create_location` (`locations.propose_create`), only in the `bot` channel: the API refuses it to agent sessions. It needs an organization admin. Set `ctx.clientName` if your channel has its own brand.
 - `PatrolTechGateway` has a new method, `createLocation`. If you implement the port yourself, add it; `SdkPatrolTechGateway` and `FakePatrolTechGateway` already have it.
+- `delete_location` no longer says that scanned checkpoints are deleted: the API refuses to delete a location with history (409 `LOCATION_HAS_HISTORY`). That error and `LAST_LOCATION` now have their own texts, with the new kind `location_not_deletable`.
 
 ## Contract checks
 

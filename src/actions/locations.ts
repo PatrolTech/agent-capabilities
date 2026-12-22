@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { segunIdioma } from '../domain/language.js';
 import { normalizeName } from '../domain/resolve-by-name.js';
 import { ubicacionPedida } from './support/elegir-ubicacion.js';
-import {
-  INTERNO,
-  maybeApplied,
-  NOMBRE_LITERAL,
-  sinPlazaDeUbicacion,
-} from './support/shared.js';
+import { INTERNO, maybeApplied, NOMBRE_LITERAL, sinPlazaDeUbicacion } from './support/shared.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
 /**
@@ -239,8 +234,8 @@ export function deleteLocation({ gateway }: ActionEnv): ActionDefinition {
     tool: 'proponer_borrar_ubicacion',
     descripcion:
       'Prepara BORRAR una ubicación. NO la borra: le envía al cliente un resumen con un botón para confirmarlo. Es IRREVERSIBLE: ' +
-      'borra todos sus checkpoints (también los ya escaneados), sus rutas y sus rondas, su control de acceso y los permisos de esa ' +
-      'ubicación; los escaneos se conservan. No se puede borrar la única ubicación de la organización. Si el cliente solo quiere que ' +
+      'borra también sus checkpoints, sus rutas, su control de acceso y los permisos de esa ubicación. Si ya tiene escaneos o rondas, ' +
+      'PatrolTech no deja borrarla: hay que archivarla desde el panel. No se puede borrar la única ubicación de la organización. Si el cliente solo quiere que ' +
       'sus checkpoints dejen de contar para el plan, propón antes archivarlos (proponer_archivar_checkpoint), que no borra nada.',
     params: deleteLocationParams,
     rolMinimo: 'ADMIN',
@@ -282,16 +277,16 @@ export function deleteLocation({ gateway }: ActionEnv): ActionDefinition {
       return segunIdioma(idioma, {
         es:
           `Borrar la ubicación «${p.ubicacion}» de ${organizacion}.\n` +
-          `⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (${cps}, TAMBIÉN LOS YA ESCANEADOS), SUS RUTAS (${rutas}) Y SUS RONDAS, SU CONTROL DE ACCESO ` +
-          'Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Los escaneos se conservan.',
+          `⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (${cps}), SUS RUTAS (${rutas}), SU CONTROL DE ACCESO ` +
+          'Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Si ya tiene escaneos o rondas, no se borrará nada: habrá que archivarla desde el panel.',
         en:
           `Delete the location «${p.ubicacion}» of ${organizacion}.\n` +
-          `⚠️ ALL ITS CHECKPOINTS (${cps}, INCLUDING THOSE ALREADY SCANNED), ITS ROUTES (${rutas}) AND THEIR ROUNDS, ITS ACCESS CONTROL ` +
-          'AND THE PERMISSIONS FOR THAT LOCATION WILL BE DELETED. THIS CANNOT BE UNDONE. Scans are kept.',
+          `⚠️ ALL ITS CHECKPOINTS (${cps}), ITS ROUTES (${rutas}), ITS ACCESS CONTROL ` +
+          'AND THE PERMISSIONS FOR THAT LOCATION WILL BE DELETED. THIS CANNOT BE UNDONE. If it already has scans or rounds, nothing will be deleted: archive it from the dashboard instead.',
         fr:
           `Supprimer le site «${p.ubicacion}» de ${organizacion}.\n` +
-          `⚠️ TOUS SES CHECKPOINTS (${cps}, Y COMPRIS CEUX DÉJÀ SCANNÉS), SES PARCOURS (${rutas}) ET LEURS RONDES, SON CONTRÔLE D'ACCÈS ` +
-          "ET LES AUTORISATIONS DE CE SITE SERONT SUPPRIMÉS. C'EST IRRÉVERSIBLE. Les scans sont conservés.",
+          `⚠️ TOUS SES CHECKPOINTS (${cps}), SES PARCOURS (${rutas}), SON CONTRÔLE D'ACCÈS ` +
+          "ET LES AUTORISATIONS DE CE SITE SERONT SUPPRIMÉS. C'EST IRRÉVERSIBLE. S'il a déjà des scans ou des rondes, rien ne sera supprimé : archivez-le depuis le tableau de bord.",
       });
     },
     async ejecutar(ctx, p) {
@@ -302,9 +297,9 @@ export function deleteLocation({ gateway }: ActionEnv): ActionDefinition {
       const rutas = p.rutas ?? 0;
       return {
         texto: segunIdioma(ctx.language, {
-          es: `✅ Ubicación «${p.ubicacion}» borrada de ${ctx.org.name}, junto con ${cuantos(cps, 'checkpoint', 'checkpoints')} y ${cuantos(rutas, 'ruta', 'rutas')}. Los escaneos se conservan.`,
-          en: `✅ Location «${p.ubicacion}» deleted from ${ctx.org.name}, along with ${cuantos(cps, 'checkpoint', 'checkpoints')} and ${cuantos(rutas, 'route', 'routes')}. Scans are kept.`,
-          fr: `✅ Site «${p.ubicacion}» supprimé de ${ctx.org.name}, avec ${cuantos(cps, 'checkpoint', 'checkpoints')} et ${cuantos(rutas, 'parcours', 'parcours')}. Les scans sont conservés.`,
+          es: `✅ Ubicación «${p.ubicacion}» borrada de ${ctx.org.name}, junto con ${cuantos(cps, 'checkpoint', 'checkpoints')} y ${cuantos(rutas, 'ruta', 'rutas')}.`,
+          en: `✅ Location «${p.ubicacion}» deleted from ${ctx.org.name}, along with ${cuantos(cps, 'checkpoint', 'checkpoints')} and ${cuantos(rutas, 'route', 'routes')}.`,
+          fr: `✅ Site «${p.ubicacion}» supprimé de ${ctx.org.name}, avec ${cuantos(cps, 'checkpoint', 'checkpoints')} et ${cuantos(rutas, 'parcours', 'parcours')}.`,
         }),
       };
     },

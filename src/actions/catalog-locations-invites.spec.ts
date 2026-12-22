@@ -159,14 +159,17 @@ describe('create_location', () => {
   it.each([
     ['un 503', new PatrolTechApiError(503, '/api/locations', null)],
     ['un timeout', new Error('timeout')],
-  ])('ejecutar: tras %s, si la ubicación ya está en la lista, da el alta por hecha', async (_n, err) => {
-    pt.writeErrors = [err];
-    pt.locations = [...pt.locations, { id: 'loc-3', name: 'Nave 3' }];
-    const r = await action('create_location').ejecutar(execCtx('en'), { nombre: 'Nave 3' });
-    expect(r.texto).toBe(
-      '✅ Location «Nave 3» created in Empresa Demo. You can now add checkpoints to it.'
-    );
-  });
+  ])(
+    'ejecutar: tras %s, si la ubicación ya está en la lista, da el alta por hecha',
+    async (_n, err) => {
+      pt.writeErrors = [err];
+      pt.locations = [...pt.locations, { id: 'loc-3', name: 'Nave 3' }];
+      const r = await action('create_location').ejecutar(execCtx('en'), { nombre: 'Nave 3' });
+      expect(r.texto).toBe(
+        '✅ Location «Nave 3» created in Empresa Demo. You can now add checkpoints to it.'
+      );
+    }
+  );
 
   it('ejecutar: un error dudoso sin la ubicación en la lista, o un rechazo, sale tal cual', async () => {
     const dudoso = new PatrolTechApiError(503, '/api/locations', null);
@@ -330,7 +333,7 @@ describe('delete_location', () => {
       { op: 'deleteLocation', input: { id: 'loc-central' }, token: 'jwt' },
     ]);
     expect(r.texto).toBe(
-      '✅ Ubicación «Sede Central» borrada de Empresa Demo, junto con 3 checkpoints y 1 ruta. Los escaneos se conservan.'
+      '✅ Ubicación «Sede Central» borrada de Empresa Demo, junto con 3 checkpoints y 1 ruta.'
     );
   });
 
@@ -339,10 +342,17 @@ describe('delete_location', () => {
     const d = action('delete_location');
     expect(d.resumen(p, es)).toBe(
       'Borrar la ubicación «Sede Central» de Empresa Demo.\n' +
-        '⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (3, TAMBIÉN LOS YA ESCANEADOS), SUS RUTAS (1) Y SUS RONDAS, SU CONTROL DE ACCESO Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Los escaneos se conservan.'
+        '⚠️ SE BORRARÁN TODOS SUS CHECKPOINTS (3), SUS RUTAS (1), SU CONTROL DE ACCESO Y LOS PERMISOS DE ESA UBICACIÓN. NO SE PUEDE DESHACER. Si ya tiene escaneos o rondas, no se borrará nada: habrá que archivarla desde el panel.'
     );
     expect(d.resumen(p, en)).toContain('CANNOT BE UNDONE');
     expect(d.resumen(p, fr)).toContain('IRRÉVERSIBLE');
+  });
+
+  it('no promete borrar una ubicación con historial: la API lo rechaza', () => {
+    const d = action('delete_location');
+    expect(d.descripcion).toContain('no deja borrarla');
+    expect(d.resumen({ ubicacion: 'X' }, en)).toContain('nothing will be deleted');
+    expect(d.resumen({ ubicacion: 'X' }, fr)).toContain('rien ne sera supprimé');
   });
 
   it('la descripción propone archivar los checkpoints si solo quiere que dejen de contar', () => {

@@ -101,6 +101,39 @@ describe('translateBackendError', () => {
         data: null,
       });
 
+    it.each([
+      ['es', 'ya tiene escaneos o rondas', 'archivarla desde el panel', 'única ubicación activa'],
+      [
+        'en',
+        'already has scans or rounds',
+        'archive it from the dashboard',
+        'only active location',
+      ],
+      ['fr', 'a déjà des scans ou des rondes', "l'archiver depuis", 'seul site actif'],
+    ] as const)(
+      '409 al borrar una ubicación con historial o la última: por qué y qué hacer (%s)',
+      (idioma, historial, archivar, ultima) => {
+        const conHistorial = apiError(409, {
+          code: 'LOCATION_HAS_HISTORY',
+          message: 'This location has scans or rounds and cannot be deleted. Archive it instead.',
+        });
+        const r = translateBackendError(conHistorial, idioma);
+        expect(r.kind).toBe('location_not_deletable');
+        expect(r.mensajeCliente).toContain(historial);
+        expect(r.mensajeCliente).toContain(archivar);
+        expect(r.mensajeCliente).not.toContain('Archive it instead');
+        const unica = apiError(409, {
+          code: 'LAST_LOCATION',
+          message: "Cannot remove the organization's last active location: l1",
+        });
+        expect(translateBackendError(unica, idioma)).toMatchObject({
+          kind: 'location_not_deletable',
+          mensajeCliente: expect.stringContaining(ultima),
+        });
+        expect(translateBackendError(unica, idioma).mensajeCliente).not.toContain('l1');
+      }
+    );
+
     it('400 CHECKPOINT_ARCHIVED → archivado, en su idioma y sin el mensaje en inglés del backend', () => {
       const es = translateBackendError(archivado());
       expect(es.kind).toBe('checkpoint_archived');
