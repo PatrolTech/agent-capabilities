@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { z } from 'zod';
 import { actionCatalog } from './index.js';
 import type { ActionContext, ActionDefinition, ActionPrepareContext } from './types.js';
@@ -163,13 +163,25 @@ describe('create_location', () => {
     'ejecutar: tras %s, si la ubicación ya está en la lista, da el alta por hecha',
     async (_n, err) => {
       pt.writeErrors = [err];
+      // No estaba al confirmar y aparece tras el error.
+      vi.spyOn(pt, 'listLocations').mockResolvedValueOnce(pt.locations);
       pt.locations = [...pt.locations, { id: 'loc-3', name: 'Nave 3' }];
       const r = await action('create_location').ejecutar(execCtx('en'), { nombre: 'Nave 3' });
+      // El backend crea la ubicación antes de asignar a los vigilantes: eso último no consta.
       expect(r.texto).toBe(
-        '✅ Location «Nave 3» created in Empresa Demo. You can now add checkpoints to it.'
+        '✅ Location «Nave 3» created in Empresa Demo. Check in the dashboard that your guards are assigned to it.'
       );
     }
   );
+
+  it('ejecutar: si entre proponer y confirmar alguien creó otra con ese nombre, no la duplica', async () => {
+    await expect(
+      action('create_location').ejecutar(execCtx(), { nombre: 'sede central' })
+    ).rejects.toThrow(
+      'No se ha hecho ningún cambio: ya hay una ubicación que se llama «Sede Central».'
+    );
+    expect(pt.writes).toEqual([]);
+  });
 
   it('ejecutar: un error dudoso sin la ubicación en la lista, o un rechazo, sale tal cual', async () => {
     const dudoso = new PatrolTechApiError(503, '/api/locations', null);
@@ -180,7 +192,8 @@ describe('create_location', () => {
     pt.writeErrors = [dudoso, rechazo];
     const crear = (nombre: string) => action('create_location').ejecutar(execCtx(), { nombre });
     await expect(crear('Nave 3')).rejects.toBe(dudoso);
-    // Aunque haya una con ese nombre: un 4xx dice seguro que no se creó.
+    // Aunque aparezca una con ese nombre: un 4xx dice seguro que no se creó.
+    vi.spyOn(pt, 'listLocations').mockResolvedValueOnce([]);
     await expect(crear('Sede Central')).rejects.toBe(rechazo);
   });
 

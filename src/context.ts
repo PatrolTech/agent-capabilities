@@ -29,7 +29,9 @@ export interface SessionContext {
   language: FixedTextLanguage;
   /**
    * Con qué cliente se presenta el canal ante la API (`X-Client-Name`, p. ej. `MopaCheck-Bot`): de ahí
-   * saca la marca de lo que se crea. Lo usa `create_location`; sin él, la API aplica la suya por defecto.
+   * saca la marca de lo que se crea. Reconoce los prefijos `PatrolTech-` y `MopaCheck-`, y mandan sobre la
+   * marca de la organización: ponlo solo si sabes cuál es. Sin él, se usa la de la organización.
+   * Lo usa `create_location`.
    */
   clientName?: string;
 }

@@ -235,8 +235,7 @@ export function ubicacionPara(
   para: string
 ): { item: LocationRef } | { error: string } {
   return elegirUbicacion(ubicaciones, nombre, {
-    sinUbicaciones:
-      'La organización no tiene ubicaciones: primero hay que crear una en el panel (Ubicaciones).',
+    sinUbicaciones: 'La organización no tiene ubicaciones: primero hay que crear una.',
     preguntar: (opciones) =>
       `El usuario tiene varias ubicaciones: pregúntale en cuál ${para} (${opciones}).`,
   });

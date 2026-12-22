@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { segunIdioma } from '../domain/language.js';
 import { normalizeName } from '../domain/resolve-by-name.js';
 import { ubicacionPedida } from './support/elegir-ubicacion.js';
-import { INTERNO, maybeApplied, NOMBRE_LITERAL, sinPlazaDeUbicacion } from './support/shared.js';
+import {
+  INTERNO,
+  maybeApplied,
+  NOMBRE_LITERAL,
+  sinCambios,
+  sinPlazaDeUbicacion,
+} from './support/shared.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
 /**
@@ -65,6 +71,19 @@ export function createLocation(env: ActionEnv): ActionDefinition {
       });
     },
     async ejecutar(ctx, p) {
+      const conEseNombre = async () =>
+        (await gateway.listLocations(ctx.org.orgId, ctx.token)).find(
+          (l) => normalizeName(l.name) === normalizeName(p.nombre)
+        );
+      // La API no tiene clave de idempotencia para este alta: se vuelve a mirar por si se creó entre proponer y confirmar.
+      const otra = await conEseNombre();
+      if (otra)
+        throw sinCambios(ctx.language, {
+          es: `ya hay una ubicación que se llama «${otra.name}».`,
+          en: `there is already a location called «${otra.name}».`,
+          fr: `il existe déjà un site appelé «${otra.name}».`,
+        });
+      let dudosa = false;
       try {
         await gateway.createLocation(
           {
@@ -76,20 +95,27 @@ export function createLocation(env: ActionEnv): ActionDefinition {
           ctx.token
         );
       } catch (err) {
-        // Un timeout o un 5xx no dice si se creó: `preparar` comprobó que no había otra con ese nombre.
-        const creada =
-          maybeApplied(err) &&
-          (await gateway.listLocations(ctx.org.orgId, ctx.token).then(
-            (ls) => ls.some((l) => l.name.trim() === p.nombre.trim()),
-            () => false
-          ));
-        if (!creada) throw err;
+        // Un timeout o un 5xx no dice si se creó, y antes no había otra con ese nombre.
+        dudosa = maybeApplied(err) && !!(await conEseNombre().catch(() => undefined));
+        if (!dudosa) throw err;
       }
+      // La API crea la ubicación antes de asignarle los vigilantes: tras un error, esa parte no consta.
+      const sigue = dudosa
+        ? {
+            es: 'Comprueba en el panel que tus vigilantes están asignados.',
+            en: 'Check in the dashboard that your guards are assigned to it.',
+            fr: 'Vérifiez dans le tableau de bord que vos agents y sont affectés.',
+          }
+        : {
+            es: 'Ya puedes añadirle checkpoints.',
+            en: 'You can now add checkpoints to it.',
+            fr: 'Vous pouvez maintenant y ajouter des checkpoints.',
+          };
       return {
         texto: segunIdioma(ctx.language, {
-          es: `✅ Ubicación «${p.nombre}» creada en ${ctx.org.name}. Ya puedes añadirle checkpoints.`,
-          en: `✅ Location «${p.nombre}» created in ${ctx.org.name}. You can now add checkpoints to it.`,
-          fr: `✅ Site «${p.nombre}» créé dans ${ctx.org.name}. Vous pouvez maintenant y ajouter des checkpoints.`,
+          es: `✅ Ubicación «${p.nombre}» creada en ${ctx.org.name}. ${sigue.es}`,
+          en: `✅ Location «${p.nombre}» created in ${ctx.org.name}. ${sigue.en}`,
+          fr: `✅ Site «${p.nombre}» créé dans ${ctx.org.name}. ${sigue.fr}`,
         }),
       };
     },

@@ -74,7 +74,7 @@ export async function createLocation(
   await t.envelope(token, getCreateLocationUrl(), (init) =>
     sdkCreateLocation(
       body,
-      clientName ? { ...init, headers: { 'X-Client-Name': clientName } } : init
+      clientName ? { ...init, headers: { ...init.headers, 'X-Client-Name': clientName } } : init
     )
   );
 }
