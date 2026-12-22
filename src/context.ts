@@ -27,6 +27,11 @@ export interface SessionContext {
   /** País ISO-2 del cliente, o null si el consumidor no lo sabe. */
   country: string | null;
   language: FixedTextLanguage;
+  /**
+   * Con qué cliente se presenta el canal ante la API (`X-Client-Name`, p. ej. `MopaCheck-Bot`): de ahí
+   * saca la marca de lo que se crea. Lo usa `create_location`; sin él, la API aplica la suya por defecto.
+   */
+  clientName?: string;
 }
 
 /** Lo que se le dice al modelo cuando la organización no es una de las del usuario. */

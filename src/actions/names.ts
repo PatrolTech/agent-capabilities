@@ -14,6 +14,7 @@ export const BOT_ACTIONS = [
   'archive_checkpoint',
   'edit_checkpoint_antifraud',
   'move_checkpoint',
+  'create_location',
   'edit_location',
   'delete_location',
   'invite_user',

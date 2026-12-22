@@ -56,6 +56,38 @@ describe('SdkPatrolTechGateway — ubicaciones e invitaciones', () => {
     expect(rutas.items.map((r) => r.locationId)).toEqual(['l1', null]);
   });
 
+  it('createLocation: POST con nombre, organización y dirección; la marca va en X-Client-Name, no en el cuerpo', async () => {
+    const creada = { status: 201, body: { success: true, message: 'OK', data: { id: 'l3' } } };
+    const { f, calls } = fakeFetch(creada, creada);
+    const client = new SdkPatrolTechGateway({
+      baseUrl: apiBase,
+      fetchImpl: f,
+      defaultHeaders: () => ({ 'X-Request-Id': 'r-1' }),
+    });
+
+    await client.createLocation(
+      { organizationId: 'org1', name: 'Nave 3', address: 'Calle 7', clientName: 'MopaCheck-Bot' },
+      'jwt'
+    );
+    await client.createLocation({ organizationId: 'org1', name: 'Nave 4' }, 'jwt');
+
+    expect(calls()).toEqual([
+      {
+        method: 'POST',
+        path: '/api/locations',
+        body: { organizationId: 'org1', name: 'Nave 3', address: 'Calle 7' },
+      },
+      { method: 'POST', path: '/api/locations', body: { organizationId: 'org1', name: 'Nave 4' } },
+    ]);
+    const headers = f.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(headers.map((h) => h.get('x-client-name'))).toEqual(['MopaCheck-Bot', null]);
+    for (const h of headers) {
+      expect(h.get('authorization')).toBe('Bearer jwt');
+      expect(h.get('x-request-id')).toBe('r-1');
+      expect(h.get('content-type')).toBe('application/json');
+    }
+  });
+
   it('updateLocation: PUT SOLO con nombre y/o dirección', async () => {
     const { f, calls } = fakeFetch(ok({ id: 'l1' }), ok({ id: 'l1' }));
     const client = new SdkPatrolTechGateway({ baseUrl: apiBase, fetchImpl: f });

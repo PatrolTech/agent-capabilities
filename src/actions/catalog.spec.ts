@@ -68,6 +68,7 @@ describe('catálogo de acciones', () => {
       ['archive_checkpoint', 'proponer_archivar_checkpoint'],
       ['edit_checkpoint_antifraud', 'proponer_cambiar_antifraude'],
       ['move_checkpoint', 'proponer_mover_checkpoint'],
+      ['create_location', 'proponer_crear_ubicacion'],
       ['edit_location', 'proponer_editar_ubicacion'],
       ['delete_location', 'proponer_borrar_ubicacion'],
       ['invite_user', 'proponer_invitar_usuario'],
@@ -108,6 +109,7 @@ describe('create_checkpoint', () => {
       ['create_route', 'nombre'],
       ['create_patroller', 'nombre'],
       ['rename_patroller', 'nombre'],
+      ['create_location', 'nombre'],
       ['edit_location', 'nombre'],
       ['invite_user', 'nombre'],
     ];

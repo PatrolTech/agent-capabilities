@@ -375,7 +375,7 @@ export const READ_ENTRIES: readonly CapabilityMeta[] = [
   }),
 ];
 
-/** Las 19 acciones de escritura, con el nombre de `BOT_ACTIONS`. */
+/** Las 20 acciones de escritura, con el nombre de `BOT_ACTIONS`. */
 export const ACTION_ENTRIES: readonly CapabilityMeta[] = [
   action({
     id: 'checkpoints.propose_create',
@@ -563,6 +563,18 @@ export const ACTION_ENTRIES: readonly CapabilityMeta[] = [
       en: 'Use when you want to change the position of a checkpoint on the map.',
     },
     operationIds: ['listLocations', 'listCheckpoints', 'updateCheckpoint'],
+  }),
+  action({
+    id: 'locations.propose_create',
+    capability: 'create_location',
+    // La API niega esta escritura a cualquier sesión de agente (AGENT_WRITE_NOT_ALLOWED).
+    channels: BOT_ONLY,
+    title: { es: 'Proponer crear una ubicación', en: 'Propose creating a location' },
+    summary: {
+      es: 'Úsala cuando quieras añadir una ubicación (sede) nueva a la organización.',
+      en: 'Use when you want to add a new location (site) to the organization.',
+    },
+    operationIds: ['listLocations', 'getLicenseInfo', 'createLocation'],
   }),
   action({
     id: 'locations.propose_edit',

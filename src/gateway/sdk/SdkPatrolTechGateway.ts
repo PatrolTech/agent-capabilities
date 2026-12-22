@@ -104,6 +104,7 @@ export class SdkPatrolTechGateway implements PatrolTechGateway {
 
   // Ubicaciones
   readonly listLocations = this.delegate(locations.listLocations);
+  readonly createLocation = this.delegate(locations.createLocation);
   readonly updateLocation = this.delegate(locations.updateLocation);
   readonly deleteLocation = this.delegate(locations.deleteLocation);
 

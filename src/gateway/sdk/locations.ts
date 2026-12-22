@@ -1,5 +1,7 @@
 import {
+  createLocation as sdkCreateLocation,
   deleteLocation as sdkDeleteLocation,
+  getCreateLocationUrl,
   getDeleteLocationUrl,
   getListLocationsUrl,
   getUpdateLocationUrl,
@@ -7,7 +9,7 @@ import {
   updateLocation as sdkUpdateLocation,
   type ListLocationsResponse,
 } from '@patroltech/sdk-api';
-import type { LocationRef } from '../types/index.js';
+import type { LocationRef, NewLocation } from '../types/index.js';
 import type { SdkTransport } from './transport.js';
 
 /** Nombre que se muestra para una ubicación que en el backend no tiene nombre. */
@@ -60,6 +62,21 @@ export async function listLocations(
     name: l.name,
     address: l.address,
   }));
+}
+
+export async function createLocation(
+  t: SdkTransport,
+  input: NewLocation,
+  token: string
+): Promise<void> {
+  const { organizationId, name, address, clientName } = input;
+  const body = { organizationId, name, ...(address ? { address } : {}) };
+  await t.envelope(token, getCreateLocationUrl(), (init) =>
+    sdkCreateLocation(
+      body,
+      clientName ? { ...init, headers: { 'X-Client-Name': clientName } } : init
+    )
+  );
 }
 
 export async function updateLocation(

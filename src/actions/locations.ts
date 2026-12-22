@@ -2,14 +2,104 @@ import { z } from 'zod';
 import { segunIdioma } from '../domain/language.js';
 import { normalizeName } from '../domain/resolve-by-name.js';
 import { ubicacionPedida } from './support/elegir-ubicacion.js';
-import { INTERNO, NOMBRE_LITERAL } from './support/shared.js';
+import {
+  INTERNO,
+  maybeApplied,
+  NOMBRE_LITERAL,
+  sinPlazaDeUbicacion,
+} from './support/shared.js';
 import { defineBotAction, type ActionDefinition, type ActionEnv } from './types.js';
 
 /**
- * Editar y borrar una ubicación. Los ids
+ * Crear, editar y borrar una ubicación. Los ids
  * (ubicación, organización) salen SIEMPRE de la sesión y de `listLocations` de
  * esa organización, nunca de lo que diga el modelo.
  */
+
+// ---------------------------------------------------------------------------
+// create_location
+// ---------------------------------------------------------------------------
+
+const createLocationParams = {
+  nombre: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .describe(`Nombre de la ubicación, p. ej. «Nave 3» o «Centro comercial». ${NOMBRE_LITERAL}`),
+  direccion: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe('Dirección postal. OMÍTELA si el cliente no la ha dicho: no es obligatoria.'),
+};
+
+export function createLocation(env: ActionEnv): ActionDefinition {
+  const { gateway } = env;
+  return defineBotAction({
+    nombre: 'create_location',
+    tool: 'proponer_crear_ubicacion',
+    descripcion:
+      'Prepara el alta de una ubicación (sede, sitio) en la organización. NO la crea: le envía al cliente un resumen con un botón ' +
+      'para confirmarlo. Úsala cuando el cliente quiera añadir una sede. Pregunta solo el nombre si falta; va literal, como lo ' +
+      'escribió el cliente. Sus checkpoints se crean después, cuando la ubicación ya exista: no los propongas en la misma confirmación.',
+    params: createLocationParams,
+    rolMinimo: 'ADMIN',
+    rolDeOrganizacion: true,
+    async preparar(ctx, p) {
+      const ubicaciones = await gateway.listLocations(ctx.org.orgId, ctx.token);
+      // El backend no exige nombres únicos: dos ubicaciones iguales ya no se pueden elegir por su nombre.
+      const otra = ubicaciones.find((l) => normalizeName(l.name) === normalizeName(p.nombre));
+      if (otra)
+        return {
+          error: `Ya hay una ubicación que se llama «${otra.name}»: díselo al usuario y, si quiere otra, pídele un nombre distinto.`,
+        };
+      const sinPlaza = await sinPlazaDeUbicacion(env, ctx);
+      return sinPlaza ? { error: sinPlaza } : { params: p };
+    },
+    // Dos con el mismo nombre en un lote son la misma: la lista de `preparar` aún no trae la primera.
+    huella: (p) => normalizeName(p.nombre),
+    resumen(p, { idioma, organizacion }) {
+      const cual = `«${p.nombre}»${p.direccion ? ` (${p.direccion})` : ''}`;
+      return segunIdioma(idioma, {
+        es: `Crear la ubicación ${cual} en ${organizacion}. Todos los vigilantes de la organización quedarán asignados a ella.`,
+        en: `Create the location ${cual} in ${organizacion}. All the guards of the organization will be assigned to it.`,
+        fr: `Créer le site ${cual} dans ${organizacion}. Tous les agents de l'organisation y seront affectés.`,
+      });
+    },
+    async ejecutar(ctx, p) {
+      try {
+        await gateway.createLocation(
+          {
+            organizationId: ctx.org.orgId,
+            name: p.nombre,
+            ...(p.direccion ? { address: p.direccion } : {}),
+            ...(ctx.clientName ? { clientName: ctx.clientName } : {}),
+          },
+          ctx.token
+        );
+      } catch (err) {
+        // Un timeout o un 5xx no dice si se creó: `preparar` comprobó que no había otra con ese nombre.
+        const creada =
+          maybeApplied(err) &&
+          (await gateway.listLocations(ctx.org.orgId, ctx.token).then(
+            (ls) => ls.some((l) => l.name.trim() === p.nombre.trim()),
+            () => false
+          ));
+        if (!creada) throw err;
+      }
+      return {
+        texto: segunIdioma(ctx.language, {
+          es: `✅ Ubicación «${p.nombre}» creada en ${ctx.org.name}. Ya puedes añadirle checkpoints.`,
+          en: `✅ Location «${p.nombre}» created in ${ctx.org.name}. You can now add checkpoints to it.`,
+          fr: `✅ Site «${p.nombre}» créé dans ${ctx.org.name}. Vous pouvez maintenant y ajouter des checkpoints.`,
+        }),
+      };
+    },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // edit_location

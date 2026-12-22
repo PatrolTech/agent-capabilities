@@ -27,7 +27,8 @@ const DESTRUCTIVE_ACTIONS = [
 // Dar acceso (invitar a un usuario, dar de alta a un vigilante) lo veta el backend a
 // cualquier agente MCP (AGENT_CANNOT_GRANT_ACCESS): solo lo propone el bot.
 const ACCESS_GRANTING_ACTIONS = ['invite_user', 'create_patroller'];
-const BOT_ONLY_ACTIONS = [...DESTRUCTIVE_ACTIONS, ...ACCESS_GRANTING_ACTIONS];
+// La API niega a los agentes crear ubicaciones (AGENT_WRITE_NOT_ALLOWED).
+const BOT_ONLY_ACTIONS = [...DESTRUCTIVE_ACTIONS, ...ACCESS_GRANTING_ACTIONS, 'create_location'];
 // Operaciones del SDK con las que se da acceso o se crean credenciales: ninguna
 // capacidad del canal mcp puede llamarlas.
 const ACCESS_GRANTING_OPERATIONS = [
@@ -82,14 +83,14 @@ describe('buildCatalog', () => {
     expect(READ_ENTRIES.map((m) => m.capability).sort()).toEqual([...readNames].sort());
     expect(ACTION_ENTRIES.map((m) => m.capability).sort()).toEqual([...actionNames].sort());
     expect(readNames).toHaveLength(25);
-    expect(actionNames).toHaveLength(19);
+    expect(actionNames).toHaveLength(20);
   });
 
   it('the bot catalog offers everything', () => {
     const { reads, actions } = buildCatalog(deps(), { channel: 'bot' });
 
     expect(reads).toHaveLength(25);
-    expect(actions).toHaveLength(19);
+    expect(actions).toHaveLength(20);
   });
 
   it('only the alert preference is user-level (a new one must be reviewed: the MCP acts on it with any of the user’s organizations, enough only for the VIEWER role)', () => {
@@ -109,7 +110,7 @@ describe('buildCatalog', () => {
     for (const name of BOT_ONLY_READS) expect(readNames).not.toContain(name);
     for (const name of BOT_ONLY_ACTIONS) expect(actionNames).not.toContain(name);
     expect(reads).toHaveLength(25 - BOT_ONLY_READS.length);
-    expect(actions).toHaveLength(19 - BOT_ONLY_ACTIONS.length);
+    expect(actions).toHaveLength(20 - BOT_ONLY_ACTIONS.length);
   });
 
   it('mcp catalog has no capability that grants access to anyone', () => {

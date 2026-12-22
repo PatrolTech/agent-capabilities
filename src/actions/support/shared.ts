@@ -102,6 +102,23 @@ export async function sinPlazaDeGestor(
   );
 }
 
+/** Anticipa el 402 de ubicaciones del plan: el error al modelo, o null si cabe. */
+export async function sinPlazaDeUbicacion(
+  { gateway, urls, upsell }: Pick<ActionEnv, 'gateway' | 'urls' | 'upsell'>,
+  ctx: { org: { orgId: string }; token: string }
+): Promise<string | null> {
+  const plan = await gateway.getPlanUsage(ctx.org.orgId, ctx.token);
+  const u = plan.uso?.ubicaciones;
+  if (!u || u.limite === null || u.usadas < u.limite) return null;
+  if (!upsell) {
+    return `Ha llegado al límite de ubicaciones de la organización (${u.usadas} de ${u.limite}). No la propongas.`;
+  }
+  return (
+    `Ha llegado al límite de ubicaciones de su plan ${plan.plan} (${u.usadas} de ${u.limite}). No la propongas: ` +
+    `explícale que puede mejorar el plan en Licencia (${urls.license}).`
+  );
+}
+
 /** Opciones que se le dan al modelo para que pregunte (las demás se cuentan con «y N más»). */
 const MAX_OPCIONES = 15;
 /** Nombres que se citan en un resumen o un resultado: la confirmación tiene que poder leerse entera. */
