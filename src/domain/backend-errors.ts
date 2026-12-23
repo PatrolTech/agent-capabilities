@@ -63,7 +63,8 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       sinCambios: 'No se ha hecho ningún cambio.',
       session_expired: 'Tu sesión con el panel ha caducado y no he podido hacerlo.',
       session_expired_tail: 'Vuelve a pedírmelo.',
-      feature_unavailable: 'La licencia de la organización no incluye esta función, o ha caducado.',
+      feature_unavailable:
+        'La licencia de la organización no incluye esta función o no está activa.',
       feature_unavailable_tail: `Puedes revisarla en Licencia: ${license}`,
       forbidden: 'Tu usuario no tiene permiso para hacer esto en esa organización o ubicación.',
       forbidden_tail: 'Puede hacerlo un administrador de tu cuenta.',
@@ -114,7 +115,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       session_expired: 'Your dashboard session has expired and I could not do it.',
       session_expired_tail: 'Please ask me again.',
       feature_unavailable:
-        "The organization's license doesn't include this feature, or it has expired.",
+        "The organization's license doesn't include this feature or isn't active.",
       feature_unavailable_tail: `You can check it in License: ${license}`,
       forbidden: "Your user doesn't have permission to do this in that organization or location.",
       forbidden_tail: 'An administrator of your account can do it.',
@@ -166,7 +167,7 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       session_expired: "Votre session sur le tableau de bord a expiré et je n'ai pas pu le faire.",
       session_expired_tail: 'Demandez-le-moi à nouveau.',
       feature_unavailable:
-        "La licence de l'organisation n'inclut pas cette fonction, ou elle a expiré.",
+        "La licence de l'organisation n'inclut pas cette fonction ou n'est pas active.",
       feature_unavailable_tail: `Vous pouvez la vérifier dans Licence : ${license}`,
       forbidden:
         "Votre utilisateur n'a pas l'autorisation de faire cela dans cette organisation ou ce site.",
@@ -388,7 +389,7 @@ export function translateBackendError(
 
   if (status === 401)
     return say('session_expired', t.session_expired, sinCambios, t.session_expired_tail);
-  // La licencia no incluye la función o ha caducado: no es un permiso que pueda dar un administrador.
+  // La licencia no incluye la función, no está activa o no existe: no es un permiso que pueda dar un administrador.
   if (status === 403 && code === 'FEATURE_NOT_AVAILABLE')
     return neutral
       ? say('feature_unavailable', neutral.feature_unavailable, sinCambios)

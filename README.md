@@ -129,6 +129,10 @@ Names of routes, checkpoints, locations and guards, incident texts and user name
 - `PatrolTechGateway` has a new method, `createLocation`. If you implement the port yourself, add it; `SdkPatrolTechGateway` and `FakePatrolTechGateway` already have it.
 - `delete_location` no longer says that scanned checkpoints are deleted: the API refuses to delete a location with history (409 `LOCATION_HAS_HISTORY`). That error and `LAST_LOCATION` now have their own texts, with the new kind `location_not_deletable`.
 
+## Upgrading to 0.5.1
+
+- A 403 `FEATURE_NOT_AVAILABLE` has its own kind, `feature_unavailable`, instead of `forbidden`. Add it if you have an exhaustive `switch` over `BackendErrorKind`.
+
 ## Contract checks
 
 - `src/catalog/public-contract.spec.ts` downloads the public contract published by [`PatrolTech/sdk-api`](https://github.com/PatrolTech/sdk-api) at the tag of the installed SDK version (`v<version>/openapi/openapi.public.json`) and checks that every `operationId` of every capability exists there and as a function of `@patroltech/sdk-api`. Offline, point `PATROLTECH_PUBLIC_CONTRACT` to a local copy of that file.
