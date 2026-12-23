@@ -134,6 +134,27 @@ describe('translateBackendError', () => {
       }
     );
 
+    it('403 FEATURE_NOT_AVAILABLE → es la licencia, no un permiso; con upsell: false, sin nombrarla', () => {
+      const err = apiError(403, { code: 'FEATURE_NOT_AVAILABLE', message: 'No license found' });
+      const casos = [
+        ['es', 'La licencia de la organización no incluye', 'no está disponible'],
+        ['en', "organization's license doesn't include", "isn't available"],
+        ['fr', "La licence de l'organisation n'inclut pas", "n'est pas disponible"],
+      ] as const;
+      for (const [idioma, licencia, neutro] of casos) {
+        const bot = translateBackendError(err, idioma);
+        expect(bot.kind).toBe('feature_unavailable');
+        expect(bot.mensajeCliente).toContain(licencia);
+        expect(bot.mensajeCliente).toContain('/license');
+        const mcp = translateBackendError(err, idioma, { upsell: false });
+        expect(mcp.kind).toBe('feature_unavailable');
+        expect(mcp.mensajeCliente).toContain(neutro);
+        expect(mcp.mensajeCliente).not.toMatch(/licen[cs]|administra/i);
+      }
+      // Sin ese código sigue siendo falta de permiso.
+      expect(translateBackendError(apiError(403, {})).kind).toBe('forbidden');
+    });
+
     it('400 CHECKPOINT_ARCHIVED → archivado, en su idioma y sin el mensaje en inglés del backend', () => {
       const es = translateBackendError(archivado());
       expect(es.kind).toBe('checkpoint_archived');

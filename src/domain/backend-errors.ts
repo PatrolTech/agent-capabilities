@@ -21,6 +21,7 @@ export class PatrolTechApiError extends Error {
 export type BackendErrorKind =
   | 'session_expired'
   | 'forbidden'
+  | 'feature_unavailable'
   | 'plan_limit'
   | 'extra_checkpoint'
   | 'code_taken'
@@ -62,6 +63,8 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       sinCambios: 'No se ha hecho ningún cambio.',
       session_expired: 'Tu sesión con el panel ha caducado y no he podido hacerlo.',
       session_expired_tail: 'Vuelve a pedírmelo.',
+      feature_unavailable: 'La licencia de la organización no incluye esta función, o ha caducado.',
+      feature_unavailable_tail: `Puedes revisarla en Licencia: ${license}`,
       forbidden: 'Tu usuario no tiene permiso para hacer esto en esa organización o ubicación.',
       forbidden_tail: 'Puede hacerlo un administrador de tu cuenta.',
       plan_limit: (l: Limite) =>
@@ -110,6 +113,9 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       sinCambios: 'No changes have been made.',
       session_expired: 'Your dashboard session has expired and I could not do it.',
       session_expired_tail: 'Please ask me again.',
+      feature_unavailable:
+        "The organization's license doesn't include this feature, or it has expired.",
+      feature_unavailable_tail: `You can check it in License: ${license}`,
       forbidden: "Your user doesn't have permission to do this in that organization or location.",
       forbidden_tail: 'An administrator of your account can do it.',
       plan_limit: (l: Limite) =>
@@ -159,6 +165,9 @@ const textsFor = ({ dashboard, license }: PatrolTechUrls) =>
       sinCambios: "Aucune modification n'a été effectuée.",
       session_expired: "Votre session sur le tableau de bord a expiré et je n'ai pas pu le faire.",
       session_expired_tail: 'Demandez-le-moi à nouveau.',
+      feature_unavailable:
+        "La licence de l'organisation n'inclut pas cette fonction, ou elle a expiré.",
+      feature_unavailable_tail: `Vous pouvez la vérifier dans Licence : ${license}`,
       forbidden:
         "Votre utilisateur n'a pas l'autorisation de faire cela dans cette organisation ou ce site.",
       forbidden_tail: 'Un administrateur de votre compte peut le faire.',
@@ -246,6 +255,7 @@ const RECURSO_DEL_CODIGO: Record<string, string> = {
 const neutralTextsFor = (dashboard: string) =>
   ({
     es: {
+      feature_unavailable: 'Esa función no está disponible en la organización.',
       plan_limit: (l: Limite) =>
         !l.recurso
           ? 'Se ha alcanzado un límite de uso de la organización.'
@@ -268,6 +278,7 @@ const neutralTextsFor = (dashboard: string) =>
       account_suspended_tail: `Un administrador puede reactivarla desde el panel: ${dashboard}.`,
     },
     en: {
+      feature_unavailable: "That feature isn't available in the organization.",
       plan_limit: (l: Limite) =>
         !l.recurso
           ? 'The organization has reached a usage limit.'
@@ -290,6 +301,7 @@ const neutralTextsFor = (dashboard: string) =>
       account_suspended_tail: `An administrator can reactivate it from the dashboard: ${dashboard}.`,
     },
     fr: {
+      feature_unavailable: "Cette fonction n'est pas disponible dans l'organisation.",
       plan_limit: (l: Limite) =>
         !l.recurso
           ? "L'organisation a atteint une limite d'utilisation."
@@ -376,6 +388,11 @@ export function translateBackendError(
 
   if (status === 401)
     return say('session_expired', t.session_expired, sinCambios, t.session_expired_tail);
+  // La licencia no incluye la función o ha caducado: no es un permiso que pueda dar un administrador.
+  if (status === 403 && code === 'FEATURE_NOT_AVAILABLE')
+    return neutral
+      ? say('feature_unavailable', neutral.feature_unavailable, sinCambios)
+      : say('feature_unavailable', t.feature_unavailable, sinCambios, t.feature_unavailable_tail);
   if (status === 403) return say('forbidden', t.forbidden, sinCambios, t.forbidden_tail);
   if (status === 402) {
     // Sin asientos de gestor (invitar a un Editor o Admin): un Viewer no ocupa plaza.
@@ -501,6 +518,7 @@ const CODIGOS_CONOCIDOS: ReadonlySet<string> = new Set([
   'INVALID_LOCATION_NAME',
   'LOCATION_HAS_HISTORY',
   'LAST_LOCATION',
+  'FEATURE_NOT_AVAILABLE',
   'ORGANIZATION_SUSPENDED',
 ]);
 
