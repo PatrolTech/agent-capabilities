@@ -133,6 +133,10 @@ Names of routes, checkpoints, locations and guards, incident texts and user name
 
 - A 403 `FEATURE_NOT_AVAILABLE` has its own kind, `feature_unavailable`, instead of `forbidden`. Add it if you have an exhaustive `switch` over `BackendErrorKind`.
 
+## Upgrading to 0.5.2
+
+- `PatrollerActivity.status` can be `pending`: a guard who has never scanned, whom the API reports as `alert`. Add it if you have an exhaustive `switch` over it.
+
 ## Contract checks
 
 - `src/catalog/public-contract.spec.ts` downloads the public contract published by [`PatrolTech/sdk-api`](https://github.com/PatrolTech/sdk-api) at the tag of the installed SDK version (`v<version>/openapi/openapi.public.json`) and checks that every `operationId` of every capability exists there and as a function of `@patroltech/sdk-api`. Offline, point `PATROLTECH_PUBLIC_CONTRACT` to a local copy of that file.

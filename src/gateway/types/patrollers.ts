@@ -1,7 +1,8 @@
 export interface PatrollerActivity {
   name: string;
   lastScanAt: string | null;
-  status: 'active' | 'inactive' | 'alert';
+  /** `pending`: aún no ha fichado nunca. La API lo cuenta como `alert`, pero no es una alerta. */
+  status: 'active' | 'inactive' | 'alert' | 'pending';
 }
 
 export interface PatrollerRef {

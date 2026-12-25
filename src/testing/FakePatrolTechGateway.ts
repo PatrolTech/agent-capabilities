@@ -193,7 +193,7 @@ export class FakePatrolTechGateway implements PatrolTechGateway {
 
   supportSummary: SupportSummary = {
     rounds: { windowDays: 7, inProgress: 2, completed: 15, incomplete: 1, expired: 0 },
-    patrollers: { total: 8, active: 6, inactive: 1, alert: 1 },
+    patrollers: { total: 8, active: 5, inactive: 1, alert: 1, pending: 1 },
     checkpoints: { total: 24 },
     suspiciousScans: { windowDays: 7, flagged: 0 },
   };
@@ -216,7 +216,7 @@ export class FakePatrolTechGateway implements PatrolTechGateway {
     this.tokens.push(token);
     const items: PatrollerActivity[] = [
       { name: 'Juan Pérez', lastScanAt: '2026-07-22T08:00:00Z', status: 'active' },
-      { name: 'Ana López', lastScanAt: null, status: 'alert' },
+      { name: 'Ana López', lastScanAt: null, status: 'pending' },
     ];
     return { items, total: items.length, truncado: this.truncado };
   }

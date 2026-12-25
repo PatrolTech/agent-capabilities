@@ -62,7 +62,7 @@ export async function getPatrollerActivity(
   const items = body.results.map((p) => ({
     name: p.name,
     lastScanAt: p.lastScanDate ?? null,
-    status: p.status,
+    status: p.lastScanDate ? p.status : ('pending' as const),
   }));
   return { items, total: body.count, truncado: isTruncated(body, items.length) };
 }

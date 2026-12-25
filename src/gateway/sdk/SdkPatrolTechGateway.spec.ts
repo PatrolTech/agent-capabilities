@@ -21,8 +21,11 @@ describe('SdkPatrolTechGateway', () => {
               results: [
                 { name: 'Juan', lastScanDate: '2026-07-29T06:45:00Z', status: 'active' },
                 { name: 'Ana', lastScanDate: null, status: 'alert' },
+                { name: 'Luis', lastScanDate: '2026-07-01T06:45:00Z', status: 'alert' },
+                // Así llega del servidor: sin el campo.
+                { name: 'Eva', status: 'alert', neverScanned: true },
               ],
-              count: 2,
+              count: 4,
               totalPages: 1,
             },
             meta: {},
@@ -36,7 +39,9 @@ describe('SdkPatrolTechGateway', () => {
 
       expect(result.items).toEqual([
         { name: 'Juan', lastScanAt: '2026-07-29T06:45:00Z', status: 'active' },
-        { name: 'Ana', lastScanAt: null, status: 'alert' },
+        { name: 'Ana', lastScanAt: null, status: 'pending' },
+        { name: 'Luis', lastScanAt: '2026-07-01T06:45:00Z', status: 'alert' },
+        { name: 'Eva', lastScanAt: null, status: 'pending' },
       ]);
       expect(result.truncado).toBe(false);
       expect(fetchImpl).toHaveBeenCalledTimes(1);

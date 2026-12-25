@@ -23,7 +23,7 @@ import { paginarEscaneos } from './support/scans.js';
 import { defineRead, type CapabilityContext, type ReadCapability, type ReadEnv } from './types.js';
 
 const vigilantesDesc =
-  'Consulta la última actividad y el estado de los vigilantes de la cuenta del usuario.' +
+  'Consulta la última actividad y el estado de los vigilantes de la cuenta del usuario. `status`, por su último escaneo: `active`, hace 3 días o menos; `inactive`, hasta 7; `alert`, más de 7; `pending`, aún no ha escaneado nunca: no es una alerta, puede ser alguien recién dado de alta.' +
   TRUNCADO_HINT;
 const statsVigilanteDesc =
   "Consulta las estadísticas de un vigilante concreto por su nombre: total de escaneos, rondas completadas/totales, tasa de finalización (porcentaje de checkpoints escaneados sobre el total de checkpoints de sus rondas; no es el porcentaje de rondas completadas) y tiempo medio entre escaneos. Úsala cuando el usuario pregunte por un vigilante específico (p. ej. '¿cómo va Juan García?', 'estadísticas de María'). Si el resultado trae `ambigua`, el nombre casa con varios vigilantes: pregunta cuál.";

@@ -160,7 +160,7 @@ export const READ_ENTRIES: readonly CapabilityMeta[] = [
       en: 'Use when you want to know which guards exist and when their last scan was.',
     },
     returns: {
-      en: 'Returns each guard with their status and latest activity (timestamps in UTC). With `truncated: true` the list is capped. To compare guards with each other, use the guard ranking instead of building one from this list.',
+      en: 'Returns each guard with their status and latest activity (timestamps in UTC). `pending` means they have never scanned yet: do not present it as an alert. With `truncated: true` the list is capped. To compare guards with each other, use the guard ranking instead of building one from this list.',
     },
     operationIds: ['listPatrollers'],
   }),
@@ -317,7 +317,7 @@ export const READ_ENTRIES: readonly CapabilityMeta[] = [
       en: 'Use when you want an overview of the account: rounds, guards and incidents.',
     },
     returns: {
-      en: 'Returns the rounds of the last 7 days by status, the number of guards by status (active, inactive, in alert), the total of checkpoints and the suspicious scans detected.',
+      en: 'Returns the rounds of the last 7 days by status, the number of guards by status (active, inactive, in alert, and pending: never scanned yet, which is not an alert), the total of checkpoints and the suspicious scans detected.',
     },
     operationIds: ['getOrganizationSupportSummary'],
   }),

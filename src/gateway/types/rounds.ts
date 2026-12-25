@@ -19,6 +19,8 @@ export interface SupportSummary {
     active: number;
     inactive: number;
     alert: number;
+    /** Aún no han fichado nunca; no van en `alert`. Falta si el servidor es anterior a la 1.22.0. */
+    pending?: number;
   };
   checkpoints: {
     total: number;

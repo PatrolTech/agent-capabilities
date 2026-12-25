@@ -3,7 +3,7 @@ import { ok } from '../domain/tool-result.js';
 import { defineRead, type ReadCapability, type ReadEnv } from './types.js';
 
 const resumenDesc =
-  'Consulta el resumen general de la cuenta del usuario: rondas de los últimos 7 días por estado (en curso, completadas, incompletas, expiradas), número de vigilantes por estado (activos, inactivos, en alerta), número total de checkpoints y escaneos sospechosos detectados. Úsala cuando el usuario pida un "resumen", "cómo va todo", "estado general", o pregunte por checkpoints.';
+  'Consulta el resumen general de la cuenta del usuario: rondas de los últimos 7 días por estado (en curso, completadas, incompletas, expiradas), número de vigilantes por estado (activos, inactivos, en alerta), número total de checkpoints y escaneos sospechosos detectados. Úsala cuando el usuario pida un "resumen", "cómo va todo", "estado general", o pregunte por checkpoints. En `patrollers`, `pending` son los que aún no han escaneado nunca: no los cuentes como alerta.';
 const puestaEnMarchaDesc =
   'Checklist de puesta en marcha de la organización: checkpoints creados, vigilantes, vigilantes con algún escaneo (señal de que ya usan la app), si hay escaneos, rutas creadas y `siguientePaso` recomendado. Úsala para «¿qué me falta?», «¿lo tengo bien configurado?» o cuando un cliente nuevo no sabe por dónde seguir.';
 
