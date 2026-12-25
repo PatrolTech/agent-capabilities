@@ -193,7 +193,7 @@ export class FakePatrolTechGateway implements PatrolTechGateway {
 
   supportSummary: SupportSummary = {
     rounds: { windowDays: 7, inProgress: 2, completed: 15, incomplete: 1, expired: 0 },
-    patrollers: { total: 8, active: 5, inactive: 1, alert: 1, pending: 1 },
+    patrollers: { total: 8, active: 6, inactive: 1, alert: 1, pending: 0 },
     checkpoints: { total: 24 },
     suspiciousScans: { windowDays: 7, flagged: 0 },
   };
